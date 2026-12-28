@@ -1,0 +1,1776 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>迪卡侬公路车跨平台比价监控</title>
+  <style>
+    :root {
+      --brand: #0082c3;
+      --brand-dark: #005f91;
+      --brand-soft: #e6f4fb;
+      --bg: #f3f6fa;
+      --card: #ffffff;
+      --border: #e3e9f0;
+      --text: #162230;
+      --muted: #607085;
+      --green: #0d9f6e;
+      --green-bg: #e7f8f1;
+      --red: #dc2626;
+      --red-bg: #fef2f2;
+      --amber: #d97706;
+      --amber-bg: #fffbeb;
+      --purple: #7c3aed;
+      --shadow: 0 4px 20px rgba(15, 35, 65, 0.06);
+      --radius: 14px;
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    /* Header */
+    .topbar {
+      position: sticky;
+      top: 0;
+      z-index: 30;
+      background: rgba(255, 255, 255, 0.92);
+      backdrop-filter: blur(12px);
+      border-bottom: 1px solid var(--border);
+    }
+    .topbar-inner {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .brand-logo {
+      width: 40px;
+      height: 40px;
+      border-radius: 11px;
+      background: linear-gradient(135deg, var(--brand), #00a8e8);
+      color: #fff;
+      display: grid;
+      place-items: center;
+      font-size: 20px;
+      box-shadow: 0 4px 12px rgba(0, 130, 195, 0.28);
+    }
+    .brand h1 {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+    .brand-sub {
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    /* Buttons */
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 14px;
+      border-radius: 9px;
+      border: 1px solid var(--border);
+      background: #fff;
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      text-decoration: none;
+    }
+    .btn:hover { background: #f8fafc; border-color: #cbd5e1; }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--brand-dark); border-color: var(--brand-dark); }
+    .btn-sm { padding: 5px 10px; font-size: 12px; border-radius: 7px; }
+    .btn-danger { color: var(--red); border-color: #fecaca; background: #fff; }
+    .btn-danger:hover { background: var(--red-bg); }
+    .btn-green { color: var(--green); border-color: #a7f3d0; background: var(--green-bg); }
+    .btn-green:hover { background: #d1fae5; }
+
+    /* Layout */
+    .container {
+      max-width: 1220px;
+      margin: 0 auto;
+      padding: 20px;
+    }
+
+    /* Progress banner */
+    .progress-banner {
+      display: none;
+      margin-bottom: 16px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      background: linear-gradient(90deg, #e6f4fb, #f0f9ff);
+      border: 1px solid #bae6fd;
+      align-items: center;
+      justify-content: space-between;
+      gap: 14px;
+    }
+    .progress-banner.show { display: flex; }
+    .progress-track {
+      flex: 1;
+      max-width: 260px;
+      height: 8px;
+      background: #dbeafe;
+      border-radius: 99px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: var(--brand);
+      transition: width 0.3s ease;
+    }
+
+    /* Summary Cards */
+    .summary-grid {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .stat-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 12px; color: var(--muted); font-weight: 500; }
+    .stat-value { font-size: 26px; font-weight: 800; margin-top: 4px; letter-spacing: -0.02em; }
+    .stat-foot { font-size: 12px; color: var(--muted); margin-top: 4px; }
+
+    /* Bike Cards */
+    .bike-list {
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .bike-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      overflow: hidden;
+    }
+    .bike-card.reached {
+      border-color: #6ee7b7;
+      box-shadow: 0 6px 24px rgba(13, 159, 110, 0.12);
+    }
+    .bike-head {
+      padding: 18px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+      border-bottom: 1px solid #eef2f7;
+    }
+    .bike-left {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      min-width: 260px;
+    }
+    .bike-thumb {
+      width: 68px;
+      height: 68px;
+      border-radius: 12px;
+      background: #f1f5f9;
+      border: 1px solid var(--border);
+      object-fit: cover;
+      display: grid;
+      place-items: center;
+      font-size: 28px;
+      color: var(--brand);
+      flex-shrink: 0;
+    }
+    .bike-title-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .bike-name {
+      margin: 0;
+      font-size: 19px;
+      font-weight: 800;
+    }
+    .bike-sub {
+      font-size: 13px;
+      color: var(--muted);
+      margin-top: 2px;
+    }
+    .bike-meta {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin-top: 7px;
+      flex-wrap: wrap;
+    }
+
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .badge-brand { background: var(--brand-soft); color: var(--brand-dark); }
+    .badge-green { background: var(--green-bg); color: var(--green); }
+    .badge-red { background: var(--red-bg); color: var(--red); }
+    .badge-amber { background: var(--amber-bg); color: var(--amber); }
+    .badge-gray { background: #f1f5f9; color: #475569; }
+    .badge-jd { background: #fef2f2; color: #c81623; }
+    .badge-taobao { background: #fff7ed; color: #ea580c; }
+    .badge-mp { background: #ecfdf5; color: #059669; }
+
+    .target-pill {
+      cursor: pointer;
+      border: 1px dashed #94a3b8;
+      background: #f8fafc;
+      color: #334155;
+      padding: 2px 9px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .target-pill:hover { border-color: var(--brand); color: var(--brand); background: var(--brand-soft); }
+
+    .bike-right {
+      display: flex;
+      align-items: center;
+      gap: 18px;
+      flex-wrap: wrap;
+    }
+    .best-price-box {
+      text-align: right;
+    }
+    .best-price-label { font-size: 11px; color: var(--muted); }
+    .best-price-val {
+      font-size: 28px;
+      font-weight: 900;
+      color: var(--brand-dark);
+      line-height: 1.15;
+    }
+    .best-price-val.hit { color: var(--green); }
+    .best-price-sub { font-size: 12px; color: var(--muted); }
+
+    /* Quick search bar */
+    .quick-search-bar {
+      padding: 9px 20px;
+      background: #fafcff;
+      border-bottom: 1px solid #eef2f7;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .quick-links {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .quick-links a {
+      color: var(--brand);
+      text-decoration: none;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 6px;
+      background: #eef7fc;
+    }
+    .quick-links a:hover { background: #dbeffc; }
+
+    /* Listings table */
+    .listing-wrap {
+      padding: 12px 20px 16px;
+    }
+    .listing-row {
+      display: grid;
+      grid-template-columns: 165px minmax(180px, 1.5fr) 150px 150px 190px;
+      gap: 12px;
+      align-items: center;
+      padding: 12px 14px;
+      border: 1px solid #edf2f7;
+      border-radius: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+      transition: border-color 0.15s ease;
+    }
+    .listing-row:last-child { margin-bottom: 0; }
+    .listing-row:hover { border-color: #cbd5e1; }
+    .listing-row.best-row {
+      border-color: #93c5fd;
+      background: #f8fbff;
+    }
+    .listing-title {
+      font-weight: 600;
+      font-size: 13px;
+      color: var(--text);
+      display: block;
+      text-decoration: none;
+    }
+    .listing-title:hover { color: var(--brand); text-decoration: underline; }
+    .listing-note {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 3px;
+    }
+    .price-main {
+      font-size: 20px;
+      font-weight: 800;
+    }
+    .price-orig {
+      font-size: 12px;
+      color: #94a3b8;
+      text-decoration: line-through;
+      margin-left: 5px;
+    }
+    .price-diff-down { color: var(--green); font-size: 12px; font-weight: 700; }
+    .price-diff-up { color: var(--red); font-size: 12px; font-weight: 700; }
+    .size-chips {
+      display: flex;
+      gap: 4px;
+      flex-wrap: wrap;
+      margin-top: 4px;
+    }
+    .size-chip {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      font-weight: 700;
+      border: 1px solid #cbd5e1;
+      color: #334155;
+      background: #f8fafc;
+    }
+    .size-chip.in { border-color: #a7f3d0; background: #ecfdf5; color: #047857; }
+    .size-chip.out { opacity: 0.45; text-decoration: line-through; }
+
+    .row-actions {
+      display: flex;
+      gap: 6px;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+    }
+    .empty-listings {
+      text-align: center;
+      padding: 20px;
+      color: var(--muted);
+      font-size: 13px;
+      border: 1px dashed #cbd5e1;
+      border-radius: 12px;
+      background: #fafcff;
+    }
+
+    /* Chart Panel */
+    .chart-panel {
+      display: none;
+      padding: 14px 20px 20px;
+      border-top: 1px solid #eef2f7;
+      background: #fcfdff;
+    }
+    .chart-panel.open { display: block; }
+    .chart-box {
+      position: relative;
+      width: 100%;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 14px;
+    }
+    .chart-legend {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      margin-bottom: 8px;
+      font-size: 12px;
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; }
+    .legend-dot { width: 10px; height: 10px; border-radius: 99px; }
+    .chart-tooltip {
+      position: absolute;
+      pointer-events: none;
+      background: rgba(15, 23, 42, 0.92);
+      color: #fff;
+      font-size: 12px;
+      padding: 7px 10px;
+      border-radius: 8px;
+      display: none;
+      z-index: 10;
+      white-space: nowrap;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.2);
+    }
+
+    /* Logs */
+    .section-card {
+      margin-top: 24px;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      box-shadow: var(--shadow);
+      padding: 18px 20px;
+    }
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 12px;
+    }
+    .section-head h2 { margin: 0; font-size: 16px; }
+    .log-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    .log-table th, .log-table td {
+      text-align: left;
+      padding: 8px 10px;
+      border-bottom: 1px solid #eef2f7;
+    }
+    .log-table th { color: var(--muted); font-weight: 600; font-size: 12px; }
+
+    /* SMZDM Deals Grid */
+    .smzdm-filters {
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-bottom: 12px;
+    }
+    .filter-pill {
+      border: 1px solid var(--border);
+      background: #f8fafc;
+      color: #475569;
+      padding: 4px 11px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .filter-pill.active {
+      background: var(--brand);
+      border-color: var(--brand);
+      color: #fff;
+    }
+    .smzdm-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+      gap: 12px;
+    }
+    .deal-card {
+      display: flex;
+      gap: 12px;
+      padding: 12px;
+      border: 1px solid #edf2f7;
+      border-radius: 12px;
+      background: #fff;
+      text-decoration: none;
+      color: inherit;
+      transition: all 0.15s ease;
+    }
+    .deal-card:hover {
+      border-color: #93c5fd;
+      transform: translateY(-1px);
+      box-shadow: 0 6px 16px rgba(15, 35, 65, 0.07);
+    }
+    .deal-img {
+      width: 68px;
+      height: 68px;
+      border-radius: 9px;
+      object-fit: cover;
+      background: #f1f5f9;
+      flex-shrink: 0;
+    }
+    .deal-body { flex: 1; min-width: 0; }
+    .deal-tags { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 4px; }
+    .deal-title {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--text);
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    .deal-price {
+      font-size: 16px;
+      font-weight: 900;
+      color: #dc2626;
+      margin-top: 4px;
+    }
+    .deal-meta { font-size: 11px; color: var(--muted); margin-top: 3px; }
+
+    /* Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      width: 100%;
+      max-width: 560px;
+      max-height: 90vh;
+      overflow-y: auto;
+      background: #fff;
+      border-radius: 16px;
+      box-shadow: 0 20px 50px rgba(15, 23, 42, 0.25);
+      padding: 22px;
+    }
+    .modal h3 { margin: 0 0 14px; font-size: 17px; }
+    .field { margin-bottom: 13px; }
+    .field label {
+      display: block;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: #334155;
+    }
+    .field input, .field select, .field textarea {
+      width: 100%;
+      padding: 9px 11px;
+      border: 1px solid #cbd5e1;
+      border-radius: 9px;
+      font-size: 13px;
+      font-family: inherit;
+    }
+    .field input:focus, .field select:focus {
+      outline: none;
+      border-color: var(--brand);
+      box-shadow: 0 0 0 3px rgba(0, 130, 195, 0.12);
+    }
+    .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+    .modal-footer {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 18px;
+    }
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 13px;
+      margin-bottom: 10px;
+    }
+    .checkbox-row input { width: auto; }
+    .bookmarklet-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 10px 16px;
+      border-radius: 10px;
+      background: linear-gradient(135deg, #0082c3, #00a8e8);
+      color: #fff;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: grab;
+      box-shadow: 0 6px 16px rgba(0, 130, 195, 0.3);
+    }
+
+    /* Toast */
+    .toast {
+      position: fixed;
+      right: 20px;
+      bottom: 20px;
+      background: #0f172a;
+      color: #fff;
+      padding: 11px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.25);
+      z-index: 90;
+      opacity: 0;
+      transform: translateY(10px);
+      transition: all 0.2s ease;
+      pointer-events: none;
+      max-width: 380px;
+    }
+    .toast.show { opacity: 1; transform: translateY(0); }
+
+    @media (max-width: 960px) {
+      .summary-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .listing-row { grid-template-columns: 1fr; gap: 8px; }
+      .row-actions { justify-content: flex-start; }
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <div class="brand-logo">🚲</div>
+        <div>
+          <h1>迪卡侬公路车跨平台比价监控</h1>
+          <div class="brand-sub" id="schedStatus">定时巡检加载中…</div>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="btn btn-primary" id="btnCheckAll" onclick="triggerCheckAll()">⚡ 立即检测全部</button>
+        <button class="btn" onclick="openAddBikeModal()">+ 新增车型</button>
+        <button class="btn" onclick="openLoginModal()">🔑 京东/淘宝登录助手</button>
+        <button class="btn" onclick="openBookmarkletModal()">🔖 书签采集工具</button>
+        <button class="btn" onclick="openSettingsModal()">⚙️ 微信推送与设置</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <div class="progress-banner" id="progressBanner">
+      <div>
+        <strong id="progressText">正在巡检中…</strong>
+        <div class="hint" id="progressDetail" style="margin:2px 0 0;">请稍候，正在调用本机浏览器读取最新价格</div>
+      </div>
+      <div class="progress-track"><div class="progress-fill" id="progressFill"></div></div>
+    </div>
+
+    <section class="summary-grid" id="summaryGrid">
+      <div class="stat-card">
+        <div class="stat-label">关注车型</div>
+        <div class="stat-value" id="statBikes">-</div>
+        <div class="stat-foot" id="statListings">渠道链接 -</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已达目标价车型</div>
+        <div class="stat-value" id="statTargets" style="color:var(--green)">-</div>
+        <div class="stat-foot" id="statDrops">近期降价条目 -</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">需登录 / 验证处理</div>
+        <div class="stat-value" id="statAuth" style="color:var(--amber)">-</div>
+        <div class="stat-foot">京东/淘宝过期时会暂停并提醒</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">最近巡检时间</div>
+        <div class="stat-value" id="statLastTime" style="font-size:17px; margin-top:10px;">尚未检测</div>
+        <div class="stat-foot">数据保存在本地 SQLite</div>
+      </div>
+    </section>
+
+    <section class="bike-list" id="bikeList"></section>
+
+    <section class="section-card">
+      <div class="section-head">
+        <div>
+          <h2>🔥 什么值得买（SMZDM）全网好价比价线索</h2>
+          <div class="hint" style="margin:2px 0 0;">自动汇总京东 / 天猫 / 淘宝 / 拼多多等全平台近期整车好价爆料，已自动过滤骑行配件</div>
+        </div>
+        <button class="btn btn-sm btn-primary" id="btnRefreshSmzdm" onclick="refreshSmzdm(this)">🔄 刷新好价</button>
+      </div>
+      <div class="smzdm-filters" id="smzdmFilters"></div>
+      <div class="smzdm-grid" id="smzdmGrid">
+        <div class="hint">暂无 SMZDM 好价数据，点击「🔄 刷新好价」立即抓取。</div>
+      </div>
+    </section>
+
+    <section class="section-card">
+      <div class="section-head">
+        <h2>📋 最近检测与推送记录</h2>
+        <button class="btn btn-sm" onclick="loadLogs()">刷新日志</button>
+      </div>
+      <div style="overflow-x:auto;">
+        <table class="log-table">
+          <thead>
+            <tr>
+              <th>时间</th>
+              <th>车型</th>
+              <th>平台</th>
+              <th>状态</th>
+              <th>价格</th>
+              <th>说明</th>
+              <th>通知</th>
+            </tr>
+          </thead>
+          <tbody id="logsBody">
+            <tr><td colspan="7" style="color:var(--muted);text-align:center;">暂无检测记录</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <!-- Modal: 新增/编辑车型 -->
+  <div class="modal-backdrop" id="bikeModal">
+    <div class="modal">
+      <h3 id="bikeModalTitle">新增关注车型</h3>
+      <input type="hidden" id="bikeEditId" />
+      <div class="field">
+        <label>车型简称 *</label>
+        <input id="bikeName" placeholder="例如：EDR AF 105 / RC500" />
+      </div>
+      <div class="field">
+        <label>配置/颜色说明</label>
+        <input id="bikeSubtitle" placeholder="例如：Van Rysel 铝合金耐力公路车" />
+      </div>
+      <div class="field">
+        <label>比价搜索关键词</label>
+        <input id="bikeKeyword" placeholder="留空自动生成：迪卡侬 + 车型名" />
+      </div>
+      <div class="field">
+        <label>心理目标价（元，低于等于此价时触发微信提醒）</label>
+        <input id="bikeTarget" type="number" step="1" placeholder="例如：2499" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('bikeModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveBike()">保存</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 新增/编辑渠道链接 -->
+  <div class="modal-backdrop" id="listingModal">
+    <div class="modal">
+      <h3 id="listingModalTitle">添加比价渠道链接</h3>
+      <input type="hidden" id="listingEditId" />
+      <input type="hidden" id="listingBikeId" />
+      <div class="field">
+        <label>商品链接（粘贴后自动识别平台）</label>
+        <input id="listingUrl" placeholder="粘贴迪卡侬官网 / 京东 / 淘宝商品链接（小程序条目可留空）" oninput="autoDetectPlatform()" />
+      </div>
+      <div class="field">
+        <label>所属平台 *</label>
+        <select id="listingPlatform">
+          <option value="decathlon">迪卡侬官方（官网 / 小程序同源标价）</option>
+          <option value="jd">京东（需通过登录助手登录一次）</option>
+          <option value="taobao">淘宝 / 天猫（需通过登录助手登录一次）</option>
+          <option value="miniprogram">微信小程序（手动记券后价）</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>条目名称（可选，抓取后自动补全）</label>
+        <input id="listingTitle" placeholder="例如：京东迪卡侬官方旗舰店 RC120" />
+      </div>
+      <div class="field">
+        <label>备注 / 款号提示（可选）</label>
+        <input id="listingHint" placeholder="例如：银灰色 M码 / 旗舰店自营" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('listingModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveListing()">保存渠道</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 手动记录价格（小程序券后价/大促价） -->
+  <div class="modal-backdrop" id="manualModal">
+    <div class="modal">
+      <h3>📝 记录最新价格（小程序 / 券后到手价）</h3>
+      <input type="hidden" id="manualListingId" />
+      <div class="hint" id="manualListingLabel" style="margin-bottom:12px;"></div>
+      <div class="field">
+        <label>当前到手价（元）*</label>
+        <input id="manualPrice" type="number" step="0.01" placeholder="例如：2699" />
+      </div>
+      <div class="field">
+        <label>划线原价（元，可选）</label>
+        <input id="manualOrigPrice" type="number" step="0.01" placeholder="例如：2999" />
+      </div>
+      <div class="field">
+        <label>库存状态</label>
+        <input id="manualStock" value="有货" placeholder="例如：M/L码有货" />
+      </div>
+      <div class="field">
+        <label>优惠/活动备注</label>
+        <input id="manualNote" placeholder="例如：迪卡侬小程序领满3000-300券 / 淘宝百亿补贴" />
+      </div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('manualModal')">取消</button>
+        <button class="btn btn-primary" onclick="submitManualPrice()">保存并记入走势图</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 京东/淘宝登录助手 -->
+  <div class="modal-backdrop" id="loginModal">
+    <div class="modal">
+      <h3>🔑 京东 / 淘宝本地登录助手</h3>
+      <p class="hint" style="font-size:13px;line-height:1.6;">
+        京东和淘宝需要登录后才能正常显示价格。点击下方按钮会在你本机弹出一个正常的 Chrome 窗口：
+        <br />1. 在窗口中用手机扫码完成登录；
+        <br />2. 登录成功后<strong>直接关闭该 Chrome 窗口</strong>，会话会自动保存在本地 <code>data/browser_profile/</code> 目录；
+        <br />3. 之后定时检测会复用你的登录态；若平台弹出安全验证，请同样用此处打开窗口手动处理即可。
+      </p>
+      <div style="display:flex;gap:10px;flex-wrap:wrap;margin:16px 0;">
+        <button class="btn btn-primary" onclick="launchLogin('jd')">打开京东登录窗口</button>
+        <button class="btn btn-primary" style="background:#ea580c;border-color:#ea580c;" onclick="launchLogin('taobao')">打开淘宝/天猫登录窗口</button>
+        <button class="btn" onclick="launchLogin('decathlon')">打开迪卡侬官网窗口</button>
+      </div>
+      <div id="loginStatusBox" class="hint" style="padding:10px 12px;background:#f8fafc;border-radius:9px;"></div>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('loginModal')">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 浏览器书签采集工具 -->
+  <div class="modal-backdrop" id="bookmarkletModal">
+    <div class="modal">
+      <h3>🔖 浏览器一键同步书签（Bookmarklet）</h3>
+      <p class="hint" style="font-size:13px;line-height:1.6;">
+        把下方蓝色按钮<strong>直接拖动到浏览器书签栏</strong>。以后你在电脑上逛京东、淘宝或迪卡侬官网看到带优惠券/满减的到手价时，点一下书签栏里的这个按钮，就能把当前商品链接与价格秒速同步到本地看板和折线图里！
+      </p>
+      <div style="margin:18px 0;text-align:center;">
+        <a id="bookmarkletLink" class="bookmarklet-btn" href="#">🚲 同步价格到迪卡侬比价看板</a>
+      </div>
+      <p class="hint">提示：使用书签时请保持本地看板服务处于运行状态（<code>http://127.0.0.1:8000</code>）。</p>
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('bookmarkletModal')">知道了</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: 微信推送与定时设置 -->
+  <div class="modal-backdrop" id="settingsModal">
+    <div class="modal">
+      <h3>⚙️ 微信推送与巡检设置</h3>
+      <div class="field">
+        <label>PushPlus（推送加）Token（推荐，微信直接收服务号消息）</label>
+        <input id="setPushplus" placeholder="在 pushplus.plus 微信扫码免费获取 Token" />
+      </div>
+      <div class="field">
+        <label>Server酱（Turbo）SendKey（可选）</label>
+        <input id="setServerchan" placeholder="在 sct.ftqq.com 微信扫码获取 SendKey" />
+      </div>
+      <div class="field">
+        <label>企业微信群机器人 Webhook URL（可选，免费无限制）</label>
+        <input id="setWecom" placeholder="https://qyapi.weixin.qq.com/cgi-bin/webhook/send?key=..." />
+      </div>
+      <div class="field">
+        <label>Bark iPhone 强提醒推送 URL（可选，iOS App Store 搜 Bark 获取）</label>
+        <input id="setBark" placeholder="https://api.day.app/你的设备Key/" />
+      </div>
+      <div style="margin-bottom:14px;">
+        <button class="btn btn-green btn-sm" onclick="testNotify()">📨 先保存并发送一条测试微信消息</button>
+      </div>
+
+      <hr style="border:none;border-top:1px solid var(--border);margin:14px 0;" />
+
+      <div class="field">
+        <label>变价提醒策略</label>
+        <select id="setNotifyMode">
+          <option value="drop_or_target">降价 或 达到目标价时提醒（推荐）</option>
+          <option value="any_change">只要涨价或降价都提醒</option>
+          <option value="drop_only">仅降价时提醒</option>
+          <option value="target_only">仅达到目标价时提醒</option>
+        </select>
+      </div>
+      <div class="field">
+        <label>最小变动提醒阈值（元）</label>
+        <input id="setMinChange" type="number" step="1" min="0" value="1" />
+      </div>
+      <div class="field">
+        <label>自动巡检间隔（分钟）</label>
+        <input id="setInterval" type="number" step="5" min="5" max="1440" value="120" />
+      </div>
+
+      <label class="checkbox-row">
+        <input type="checkbox" id="setSchedEnabled" />
+        开启后台定时自动巡检
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="setSmzdmEnabled" />
+        巡检时同步抓取什么值得买（SMZDM）全网好价（发现新低价自动推送）
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="setMacosNotify" />
+        同时发送 macOS 桌面弹窗通知
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="setAuthNotify" />
+        京东/淘宝需要重新登录或验证时，通过微信提醒我
+      </label>
+      <label class="checkbox-row">
+        <input type="checkbox" id="setHeadless" />
+        使用无头后台浏览器抓取（取消勾选则每次抓取时可见浏览器窗口，排查问题方便）
+      </label>
+
+      <div class="modal-footer">
+        <button class="btn" onclick="closeModal('settingsModal')">取消</button>
+        <button class="btn btn-primary" onclick="saveSettings()">保存设置</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast"></div>
+
+  <script>
+    const PLATFORM_LABELS = {
+      decathlon: '迪卡侬官方',
+      jd: '京东',
+      taobao: '淘宝/天猫',
+      miniprogram: '微信小程序',
+      smzdm: '什么值得买',
+    };
+    const PLATFORM_BADGES = {
+      decathlon: 'badge-brand',
+      jd: 'badge-jd',
+      taobao: 'badge-taobao',
+      miniprogram: 'badge-mp',
+    };
+    const PLATFORM_COLORS = {
+      decathlon: '#0082c3',
+      jd: '#dc2626',
+      taobao: '#ea580c',
+      miniprogram: '#059669',
+    };
+
+    let state = {
+      bikes: [],
+      smzdmDeals: [],
+      smzdmFilter: 'ALL',
+      serverOrigin: window.location.origin,
+      openCharts: new Set(),
+      pollTimer: null,
+    };
+
+    function showToast(msg, ms = 3200) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.classList.add('show');
+      clearTimeout(el._t);
+      el._t = setTimeout(() => el.classList.remove('show'), ms);
+    }
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function fmtPrice(v) {
+      if (v === null || v === undefined) return '—';
+      const num = Number(v);
+      return '¥' + (Number.isInteger(num) ? num.toLocaleString('zh-CN') : num.toFixed(2));
+    }
+
+    function statusBadge(status) {
+      if (status === 'ok') return '<span class="badge badge-green">正常</span>';
+      if (status === 'login_required') return '<span class="badge badge-amber">需登录</span>';
+      if (status === 'captcha_required') return '<span class="badge badge-amber">需安全验证</span>';
+      if (status === 'pending') return '<span class="badge badge-gray">待检测</span>';
+      return '<span class="badge badge-red">异常</span>';
+    }
+
+    async function api(path, options = {}) {
+      const res = await fetch(path, {
+        headers: { 'Content-Type': 'application/json', ...(options.headers || {}) },
+        ...options,
+      });
+      if (!res.ok) {
+        let detail = res.statusText;
+        try {
+          const j = await res.json();
+          detail = j.detail || j.message || detail;
+        } catch {}
+        throw new Error(detail);
+      }
+      return res.json();
+    }
+
+    async function loadDashboard() {
+      try {
+        const data = await api('/api/dashboard');
+        state.bikes = data.bikes || [];
+        state.smzdmDeals = data.smzdm_deals || [];
+        state.serverOrigin = data.server_origin || window.location.origin;
+
+        // Summary
+        const s = data.summary;
+        document.getElementById('statBikes').textContent = s.bike_count;
+        document.getElementById('statListings').textContent = `有效渠道 ${s.active_listings} / 共 ${s.total_listings} 条`;
+        document.getElementById('statTargets').textContent = s.reached_targets;
+        document.getElementById('statDrops').textContent = `相比上次降价 ${s.price_drops} 条`;
+        document.getElementById('statAuth').textContent = s.auth_needed;
+        document.getElementById('statLastTime').textContent = s.last_checked_at || '尚未检测';
+
+        // Scheduler status
+        const sc = data.scheduler;
+        document.getElementById('schedStatus').textContent = sc.enabled
+          ? `自动巡检已开启（每 ${sc.interval_minutes} 分钟） · 下次：${sc.next_run_at || '计算中'}`
+          : '自动巡检已暂停（可点击“立即检测全部”手动运行）';
+
+        updateProgressUI(data.progress);
+        renderBikes();
+        renderSmzdmDeals();
+        updateBookmarkletHref();
+
+        if (data.progress && data.progress.running) {
+          startPollingProgress();
+        }
+      } catch (err) {
+        showToast('加载看板失败：' + err.message);
+      }
+    }
+
+    function updateProgressUI(prog) {
+      const banner = document.getElementById('progressBanner');
+      const btn = document.getElementById('btnCheckAll');
+      if (prog && prog.running) {
+        banner.classList.add('show');
+        btn.disabled = true;
+        btn.textContent = '⏳ 检测中…';
+        const pct = prog.total > 0 ? Math.round((prog.completed / prog.total) * 100) : 15;
+        document.getElementById('progressText').textContent = `正在检测 (${prog.completed}/${prog.total})：${prog.current || '准备中'}`;
+        document.getElementById('progressFill').style.width = Math.max(pct, 10) + '%';
+      } else {
+        banner.classList.remove('show');
+        btn.disabled = false;
+        btn.textContent = '⚡ 立即检测全部';
+      }
+    }
+
+    function startPollingProgress() {
+      if (state.pollTimer) return;
+      state.pollTimer = setInterval(async () => {
+        try {
+          const data = await api('/api/check/progress');
+          updateProgressUI(data.progress);
+          if (!data.progress || !data.progress.running) {
+            clearInterval(state.pollTimer);
+            state.pollTimer = null;
+            await loadDashboard();
+            await loadLogs();
+            showToast('巡检完成，价格数据已更新！');
+          }
+        } catch {
+          clearInterval(state.pollTimer);
+          state.pollTimer = null;
+        }
+      }, 1500);
+    }
+
+    function renderBikes() {
+      const container = document.getElementById('bikeList');
+      if (!state.bikes.length) {
+        container.innerHTML = '<div class="empty-listings">还没有添加关注的自行车，点击右上角「+ 新增车型」开始吧！</div>';
+        return;
+      }
+
+      container.innerHTML = state.bikes.map(bike => {
+        const kw = encodeURIComponent(bike.search_keyword || ('迪卡侬 ' + bike.name));
+        const dcnSearch = `https://www.decathlon.com.cn/search-result?keyword=${encodeURIComponent(bike.name)}`;
+        const jdSearch = `https://search.jd.com/Search?keyword=${kw}`;
+        const tbSearch = `https://s.taobao.com/search?q=${kw}`;
+
+        const thumbHtml = bike.image_url
+          ? `<img class="bike-thumb" src="${esc(bike.image_url)}" alt="${esc(bike.name)}" />`
+          : `<div class="bike-thumb">🚲</div>`;
+
+        const targetText = bike.target_price !== null && bike.target_price !== undefined
+          ? `目标价 ≤ ${fmtPrice(bike.target_price)}`
+          : '点击设置目标价';
+
+        const listingsHtml = bike.listings.length
+          ? bike.listings.map(l => {
+              const isBest = bike.best_listing_id === l.id && l.current_price !== null;
+              let diffHtml = '';
+              if (l.price_diff !== null && l.price_diff !== 0) {
+                diffHtml = l.price_diff < 0
+                  ? `<span class="price-diff-down">↓ 降 ¥${Math.abs(l.price_diff).toFixed(0)}</span>`
+                  : `<span class="price-diff-up">↑ 涨 ¥${l.price_diff.toFixed(0)}</span>`;
+              }
+              const sizesHtml = (l.size_stocks && l.size_stocks.length)
+                ? `<div class="size-chips">${l.size_stocks.slice(0, 8).map(sz =>
+                    `<span class="size-chip ${sz.in_stock ? 'in' : 'out'}">${esc(sz.size)}</span>`
+                  ).join('')}</div>`
+                : '';
+
+              const titleNode = l.url
+                ? `<a class="listing-title" href="${esc(l.url)}" target="_blank" rel="noopener">${esc(l.title || PLATFORM_LABELS[l.platform] || l.platform)}</a>`
+                : `<span class="listing-title">${esc(l.title || '微信小程序券后价')}</span>`;
+
+              return `
+                <div class="listing-row ${isBest ? 'best-row' : ''}">
+                  <div>
+                    <span class="badge ${PLATFORM_BADGES[l.platform] || 'badge-gray'}">${esc(PLATFORM_LABELS[l.platform] || l.platform)}</span>
+                    ${isBest ? '<span class="badge badge-green" style="margin-left:4px;">当前最低</span>' : ''}
+                    <div style="margin-top:6px;">${statusBadge(l.last_status)}</div>
+                  </div>
+                  <div>
+                    ${titleNode}
+                    <div class="listing-note">
+                      ${l.promo_note ? `<span style="color:var(--brand-dark);font-weight:600;">${esc(l.promo_note)}</span> · ` : ''}
+                      ${esc(l.last_message || l.sku_hint || '')}
+                    </div>
+                  </div>
+                  <div>
+                    <div>
+                      <span class="price-main">${fmtPrice(l.current_price)}</span>
+                      ${l.original_price ? `<span class="price-orig">${fmtPrice(l.original_price)}</span>` : ''}
+                    </div>
+                    <div style="display:flex;gap:8px;align-items:center;margin-top:2px;">
+                      ${diffHtml}
+                      ${l.lowest_price !== null ? `<span class="listing-note" style="margin:0;">史低 ${fmtPrice(l.lowest_price)}</span>` : ''}
+                    </div>
+                  </div>
+                  <div>
+                    <div style="font-size:12px;font-weight:600;">${esc(l.stock_status || '未知库存')}</div>
+                    ${sizesHtml}
+                    <div class="listing-note">${l.last_checked_at ? l.last_checked_at.slice(5, 16) : '未检测'}</div>
+                  </div>
+                  <div class="row-actions">
+                    ${l.platform !== 'miniprogram'
+                      ? `<button class="btn btn-sm" onclick="checkOneListing(${l.id}, this)">检测</button>`
+                      : ''}
+                    <button class="btn btn-sm" onclick="openManualPriceModal(${l.id}, '${esc(bike.name)} · ${esc(PLATFORM_LABELS[l.platform] || l.platform)}')">记价</button>
+                    <button class="btn btn-sm" onclick="openEditListingModal(${l.id}, ${bike.id})">编辑</button>
+                    <button class="btn btn-sm btn-danger" onclick="deleteListing(${l.id})">删</button>
+                  </div>
+                </div>
+              `;
+            }).join('')
+          : `<div class="empty-listings">该车型还没有绑定商品链接。可点击上方快捷搜索找到链接后，点「+ 添加渠道链接」加入监控。</div>`;
+
+        const chartOpen = state.openCharts.has(bike.id);
+        return `
+          <article class="bike-card ${bike.reached_target ? 'reached' : ''}" id="bike-card-${bike.id}">
+            <div class="bike-head">
+              <div class="bike-left">
+                ${thumbHtml}
+                <div>
+                  <div class="bike-title-row">
+                    <h2 class="bike-name">${esc(bike.name)}</h2>
+                    ${bike.reached_target ? '<span class="badge badge-green">🎯 已达目标价</span>' : ''}
+                  </div>
+                  <div class="bike-sub">${esc(bike.subtitle || '迪卡侬公路车')}</div>
+                  <div class="bike-meta">
+                    <button class="target-pill" onclick="openEditBikeModal(${bike.id})">🎯 ${targetText}</button>
+                    ${bike.historical_lowest !== null ? `<span class="badge badge-gray">全渠道史低 ${fmtPrice(bike.historical_lowest)}</span>` : ''}
+                  </div>
+                </div>
+              </div>
+              <div class="bike-right">
+                <div class="best-price-box">
+                  <div class="best-price-label">当前全平台最低</div>
+                  <div class="best-price-val ${bike.reached_target ? 'hit' : ''}">${fmtPrice(bike.best_price)}</div>
+                  <div class="best-price-sub">${bike.best_platform ? '来自 ' + (PLATFORM_LABELS[bike.best_platform] || bike.best_platform) : '待采集价格'}</div>
+                </div>
+                <div style="display:flex;flex-direction:column;gap:6px;">
+                  <button class="btn btn-sm btn-primary" onclick="openAddListingModal(${bike.id})">+ 添加渠道链接</button>
+                  <button class="btn btn-sm" onclick="toggleChart(${bike.id})">${chartOpen ? '收起价格走势' : '📈 价格走势图'}</button>
+                </div>
+              </div>
+            </div>
+            <div class="quick-search-bar">
+              <div class="quick-links">
+                <span>快捷找车链接：</span>
+                <a href="${dcnSearch}" target="_blank" rel="noopener">迪卡侬官网 ↗</a>
+                <a href="${jdSearch}" target="_blank" rel="noopener">京东比价 ↗</a>
+                <a href="${tbSearch}" target="_blank" rel="noopener">淘宝/天猫 ↗</a>
+              </div>
+              <div style="display:flex;gap:8px;align-items:center;">
+                <button class="btn btn-sm" onclick="quickAddMiniprogram(${bike.id}, '${esc(bike.name)}')">+ 记小程序/券后价</button>
+                <button class="btn btn-sm" onclick="openEditBikeModal(${bike.id})">编辑车型</button>
+                <button class="btn btn-sm btn-danger" onclick="deleteBike(${bike.id}, '${esc(bike.name)}')">删除</button>
+              </div>
+            </div>
+            <div class="listing-wrap">${listingsHtml}</div>
+            <div class="chart-panel ${chartOpen ? 'open' : ''}" id="chart-panel-${bike.id}">
+              <div class="chart-box" id="chart-box-${bike.id}">
+                <div class="hint">正在加载历史价格曲线…</div>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // Re-render open charts
+      state.openCharts.forEach(bikeId => loadAndRenderChart(bikeId));
+    }
+
+    async function toggleChart(bikeId) {
+      if (state.openCharts.has(bikeId)) {
+        state.openCharts.delete(bikeId);
+      } else {
+        state.openCharts.add(bikeId);
+      }
+      renderBikes();
+    }
+
+    async function loadAndRenderChart(bikeId) {
+      const box = document.getElementById(`chart-box-${bikeId}`);
+      if (!box) return;
+      try {
+        const hist = await api(`/api/bikes/${bikeId}/history`);
+        const bike = state.bikes.find(b => b.id === bikeId);
+        renderSVGChart(box, hist.series || [], bike ? bike.target_price : null);
+      } catch (err) {
+        box.innerHTML = `<div class="hint">加载走势失败：${esc(err.message)}</div>`;
+      }
+    }
+
+    function renderSVGChart(container, seriesList, targetPrice) {
+      const nonEmpty = seriesList.filter(s => s.points && s.points.length > 0);
+      if (!nonEmpty.length) {
+        container.innerHTML = '<div class="hint" style="text-align:center;padding:24px;">暂无历史价格记录，点击「立即检测全部」或「记价」即可开始累积价格曲线。</div>';
+        return;
+      }
+
+      const allPts = [];
+      nonEmpty.forEach(s => {
+        s.points.forEach(p => {
+          allPts.push({ ...p, t: new Date(p.recorded_at.replace(' ', 'T')).getTime(), platform: s.platform });
+        });
+      });
+
+      const times = allPts.map(p => p.t);
+      const prices = allPts.map(p => p.price);
+      if (targetPrice !== null && targetPrice !== undefined) prices.push(targetPrice);
+
+      let minT = Math.min(...times);
+      let maxT = Math.max(...times);
+      if (minT === maxT) { minT -= 3600 * 1000; maxT += 3600 * 1000; }
+
+      let minP = Math.min(...prices);
+      let maxP = Math.max(...prices);
+      const padP = Math.max((maxP - minP) * 0.18, 80);
+      minP = Math.max(0, Math.floor((minP - padP) / 50) * 50);
+      maxP = Math.ceil((maxP + padP) / 50) * 50;
+
+      const W = 860, H = 250, ML = 64, MR = 24, MT = 18, MB = 34;
+      const plotW = W - ML - MR;
+      const plotH = H - MT - MB;
+      const xOf = t => ML + ((t - minT) / (maxT - minT)) * plotW;
+      const yOf = p => MT + plotH - ((p - minP) / (maxP - minP)) * plotH;
+
+      // Grid lines
+      const yTicks = 4;
+      let gridSvg = '';
+      for (let i = 0; i <= yTicks; i++) {
+        const val = minP + ((maxP - minP) * i) / yTicks;
+        const y = yOf(val);
+        gridSvg += `<line x1="${ML}" y1="${y}" x2="${W - MR}" y2="${y}" stroke="#edf2f7" stroke-width="1"/>`;
+        gridSvg += `<text x="${ML - 8}" y="${y + 4}" text-anchor="end" font-size="11" fill="#64748b">¥${Math.round(val)}</text>`;
+      }
+
+      // Target price dashed line
+      let targetSvg = '';
+      if (targetPrice !== null && targetPrice !== undefined) {
+        const ty = yOf(targetPrice);
+        targetSvg = `
+          <line x1="${ML}" y1="${ty}" x2="${W - MR}" y2="${ty}" stroke="#0d9f6e" stroke-width="1.5" stroke-dasharray="5 5"/>
+          <text x="${W - MR - 4}" y="${ty - 5}" text-anchor="end" font-size="11" font-weight="700" fill="#0d9f6e">目标价 ¥${targetPrice}</text>
+        `;
+      }
+
+      // Series lines & dots
+      let linesSvg = '';
+      let dotsSvg = '';
+      const legendHtml = nonEmpty.map((s, idx) => {
+        const color = PLATFORM_COLORS[s.platform] || ['#0082c3', '#dc2626', '#ea580c', '#7c3aed'][idx % 4];
+        const coords = s.points.map(p => {
+          const t = new Date(p.recorded_at.replace(' ', 'T')).getTime();
+          return { x: xOf(t), y: yOf(p.price), p };
+        });
+        if (coords.length > 1) {
+          const d = coords.map((c, i) => `${i === 0 ? 'M' : 'L'}${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+          linesSvg += `<path d="${d}" fill="none" stroke="${color}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/>`;
+        }
+        coords.forEach(c => {
+          const tip = `${PLATFORM_LABELS[s.platform] || s.platform} · ${fmtPrice(c.p.price)} · ${c.p.recorded_at.slice(5, 16)}${c.p.note ? ' · ' + c.p.note : ''}`;
+          dotsSvg += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4.5" fill="#fff" stroke="${color}" stroke-width="2.5" data-tip="${esc(tip)}" style="cursor:pointer;"/>`;
+        });
+        return `<span class="legend-item"><span class="legend-dot" style="background:${color}"></span>${esc(PLATFORM_LABELS[s.platform] || s.platform)}</span>`;
+      }).join('');
+
+      // X axis labels
+      const fmtDate = ms => {
+        const d = new Date(ms);
+        return `${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+      };
+      const xLabels = `
+        <text x="${ML}" y="${H - 8}" font-size="11" fill="#64748b">${fmtDate(minT)}</text>
+        <text x="${ML + plotW / 2}" y="${H - 8}" text-anchor="middle" font-size="11" fill="#64748b">${fmtDate((minT + maxT) / 2)}</text>
+        <text x="${W - MR}" y="${H - 8}" text-anchor="end" font-size="11" fill="#64748b">${fmtDate(maxT)}</text>
+      `;
+
+      container.innerHTML = `
+        <div class="chart-legend">${legendHtml}</div>
+        <div class="chart-tooltip"></div>
+        <svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto;display:block;">
+          ${gridSvg}
+          ${targetSvg}
+          ${linesSvg}
+          ${dotsSvg}
+          ${xLabels}
+        </svg>
+      `;
+
+      const tooltip = container.querySelector('.chart-tooltip');
+      container.querySelectorAll('circle[data-tip]').forEach(dot => {
+        dot.addEventListener('mouseenter', e => {
+          tooltip.textContent = dot.getAttribute('data-tip');
+          tooltip.style.display = 'block';
+          const rect = container.getBoundingClientRect();
+          tooltip.style.left = Math.min(rect.width - 220, Math.max(8, e.clientX - rect.left + 10)) + 'px';
+          tooltip.style.top = Math.max(8, e.clientY - rect.top - 36) + 'px';
+        });
+        dot.addEventListener('mouseleave', () => { tooltip.style.display = 'none'; });
+      });
+    }
+
+    function setSmzdmFilter(name) {
+      state.smzdmFilter = name;
+      renderSmzdmDeals();
+    }
+
+    function renderSmzdmDeals() {
+      const filtersEl = document.getElementById('smzdmFilters');
+      const gridEl = document.getElementById('smzdmGrid');
+      const bikeNames = ['ALL', ...state.bikes.map(b => b.name)];
+      filtersEl.innerHTML = bikeNames.map(n => `
+        <button class="filter-pill ${state.smzdmFilter === n ? 'active' : ''}" onclick="setSmzdmFilter('${esc(n)}')">
+          ${n === 'ALL' ? '全部车型' : esc(n)}
+        </button>
+      `).join('');
+
+      const deals = state.smzdmFilter === 'ALL'
+        ? state.smzdmDeals
+        : state.smzdmDeals.filter(d => d.bike_name === state.smzdmFilter);
+
+      if (!deals.length) {
+        gridEl.innerHTML = '<div class="hint" style="grid-column:1/-1;text-align:center;padding:18px;">暂无匹配的好价爆料，点击右上角「🔄 刷新好价」立即抓取最新全网优惠。</div>';
+        return;
+      }
+
+      gridEl.innerHTML = deals.map(d => `
+        <a class="deal-card" href="${esc(d.url)}" target="_blank" rel="noopener">
+          ${d.image_url ? `<img class="deal-img" src="${esc(d.image_url)}" alt="" />` : '<div class="deal-img" style="display:grid;place-items:center;font-size:24px;">🔥</div>'}
+          <div class="deal-body">
+            <div class="deal-tags">
+              <span class="badge badge-brand">${esc(d.bike_name)}</span>
+              <span class="badge badge-jd">${esc(d.mall || '全网电商')}</span>
+            </div>
+            <div class="deal-title">${esc(d.title)}</div>
+            <div class="deal-price">${fmtPrice(d.price)} <span style="font-size:11px;font-weight:500;color:var(--muted);">${esc(d.price_text)}</span></div>
+            <div class="deal-meta">爆料时间：${esc(d.published_at || '近期')} · 点击查看直达链接 ↗</div>
+          </div>
+        </a>
+      `).join('');
+    }
+
+    async function refreshSmzdm(btn) {
+      const old = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '抓取中…';
+      try {
+        const res = await api('/api/check/smzdm', { method: 'POST' });
+        showToast(res.message);
+        await loadDashboard();
+        await loadLogs();
+      } catch (err) {
+        showToast('刷新 SMZDM 失败：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = old;
+      }
+    }
+
+    async function loadLogs() {
+      try {
+        const logs = await api('/api/logs?limit=30');
+        const tbody = document.getElementById('logsBody');
+        if (!logs.length) {
+          tbody.innerHTML = '<tr><td colspan="7" style="color:var(--muted);text-align:center;">暂无检测记录</td></tr>';
+          return;
+        }
+        tbody.innerHTML = logs.map(l => `
+          <tr>
+            <td style="white-space:nowrap;color:var(--muted);">${esc(l.created_at.slice(5))}</td>
+            <td><strong>${esc(l.bike_name)}</strong></td>
+            <td>${esc(PLATFORM_LABELS[l.platform] || l.platform)}</td>
+            <td>${statusBadge(l.status)}</td>
+            <td>${fmtPrice(l.price)}</td>
+            <td>${esc(l.message)}</td>
+            <td>${l.notified ? '<span class="badge badge-green">已推送</span>' : '<span style="color:#94a3b8;">—</span>'}</td>
+          </tr>
+        `).join('');
+      } catch {}
+    }
+
+    // ---------- Actions ----------
+    async function triggerCheckAll() {
+      try {
+        const res = await api('/api/check/all', { method: 'POST' });
+        showToast(res.message);
+        if (res.started || res.busy) {
+          updateProgressUI({ running: true, total: 1, completed: 0, current: '正在启动浏览器…' });
+          startPollingProgress();
+        }
+      } catch (err) {
+        showToast('启动失败：' + err.message);
+      }
+    }
+
+    async function checkOneListing(listingId, btn) {
+      const oldText = btn.textContent;
+      btn.disabled = true;
+      btn.textContent = '检测中…';
+      try {
+        const res = await api(`/api/check/listing/${listingId}`, { method: 'POST' });
+        showToast(`${res.bike_name || ''}：${res.message}${res.price ? '（' + fmtPrice(res.price) + '）' : ''}`);
+        await loadDashboard();
+        await loadLogs();
+      } catch (err) {
+        showToast('检测失败：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = oldText;
+      }
+    }
+
+    // Modals helpers
+    function openModal(id) { document.getElementById(id).classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+    function openAddBikeModal() {
+      document.getElementById('bikeModalTitle').textContent = '新增关注车型';
+      document.getElementById('bikeEditId').value = '';
+      document.getElementById('bikeName').value = '';
+      document.getElementById('bikeSubtitle').value = '';
+      document.getElementById('bikeKeyword').value = '';
+      document.getElementById('bikeTarget').value = '';
+      openModal('bikeModal');
+    }
+
+    function openEditBikeModal(bikeId) {
+      const b = state.bikes.find(x => x.id === bikeId);
+      if (!b) return;
+      document.getElementById('bikeModalTitle').textContent = `编辑车型：${b.name}`;
+      document.getElementById('bikeEditId').value = b.id;
+      document.getElementById('bikeName').value = b.name;
+      document.getElementById('bikeSubtitle').value = b.subtitle || '';
+      document.getElementById('bikeKeyword').value = b.search_keyword || '';
+      document.getElementById('bikeTarget').value = b.target_price ?? '';
+      openModal('bikeModal');
+    }
+
+    async function saveBike() {
+      const id = document.getElementById('bikeEditId').value;
+      const name = document.getElementById('bikeName').value.trim();
+      if (!name) return showToast('请填写车型名称');
+      const targetVal = document.getElementById('bikeTarget').value.trim();
+      const body = {
+        name,
+        subtitle: document.getElementById('bikeSubtitle').value.trim(),
+        search_keyword: document.getElementById('bikeKeyword').value.trim(),
+        target_price: targetVal === '' ? null : parseFloat(targetVal),
+      };
+      try {
+        if (id) {
+          await api(`/api/bikes/${id}`, { method: 'PATCH', body: JSON.stringify(body) });
+          showToast('车型已更新');
+        } else {
+          await api('/api/bikes', { method: 'POST', body: JSON.stringify(body) });
+          showToast('车型已添加');
+        }
+        closeModal('bikeModal');
+        await loadDashboard();
+      } catch (err) {
+        showToast('保存失败：' + err.message);
+      }
+    }
+
+    async function deleteBike(bikeId, name) {
+      if (!confirm(`确认删除车型「${name}」及其全部价格记录吗？`)) return;
+      try {
+        await api(`/api/bikes/${bikeId}`, { method: 'DELETE' });
+        showToast('已删除');
+        await loadDashboard();
+      } catch (err) {
+        showToast('删除失败：' + err.message);
+      }
+    }
+
+    function openAddListingModal(bikeId, defaultPlatform = 'jd') {
+      document.getElementById('listingModalTitle').textContent = '添加比价渠道链接';
+      document.getElementById('listingEditId').value = '';
+      document.getElementById('listingBikeId').value = bikeId;
+      document.getElementById('listingUrl').value = '';
+      document.getElementById('listingPlatform').value = defaultPlatform;
+      document.getElementById('listingTitle').value = '';
+      document.getElementById('listingHint').value = '';
+      openModal('listingModal');
+    }
+
+    function openEditListingModal(listingId, bikeId) {
+      const b = state.bikes.find(x => x.id === bikeId);
+      const l = b && b.listings.find(x => x.id === listingId);
+      if (!l) return;
+      document.getElementById('listingModalTitle').textContent = '编辑渠道链接';
+      document.getElementById('listingEditId').value = l.id;
+      document.getElementById('listingBikeId').value = bikeId;
+      document.getElementById('listingUrl').value = l.url || '';
+      document.getElementById('listingPlatform').value = l.platform;
+      document.getElementById('listingTitle').value = l.title || '';
+      document.getElementById('listingHint').value = l.sku_hint || '';
+      openModal('listingModal');
+    }
+
+    function autoDetectPlatform() {
+      const u = document.getElementById('listingUrl').value.toLowerCase();
+      const sel = document.getElementById('listingPlatform');
+      if (u.includes('decathlon.com.cn')) sel.value = 'decathlon';
+      else if (u.includes('jd.com') || u.includes('3.cn')) sel.value = 'jd';
+      else if (u.includes('taobao.com') || u.includes('tmall.com') || u.includes('tb.cn')) sel.value = 'taobao';
+    }
+
+    async function saveListing() {
+      const id = document.getElementById('listingEditId').value;
+      const bike_id = parseInt(document.getElementById('listingBikeId').value, 10);
+      const platform = document.getElementById('listingPlatform').value;
+      const url = document.getElementById('listingUrl').value.trim();
+      const title = document.getElementById('listingTitle').value.trim();
+      const sku_hint = document.getElementById('listingHint').value.trim();
+      if (platform !== 'miniprogram' && !url) {
+        return showToast('请粘贴该平台的商品链接');
+      }
+      try {
+        if (id) {
+          await api(`/api/listings/${id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({ platform, url, title, sku_hint }),
+          });
+          showToast('渠道已更新');
+        } else {
+          await api('/api/listings', {
+            method: 'POST',
+            body: JSON.stringify({ bike_id, platform, url, title, sku_hint }),
+          });
+          showToast('渠道已添加，可点击“检测”立即抓价');
+        }
+        closeModal('listingModal');
+        await loadDashboard();
+      } catch (err) {
+        showToast('保存失败：' + err.message);
+      }
+    }
+
+    async function deleteListing(listingId) {
+      if (!confirm('确认删除这个渠道监控条目吗？')) return;
+      try {
+        await api(`/api/listings/${listingId}`, { method: 'DELETE' });
+        showToast('渠道已删除');
+        await loadDashboard();
+      } catch (err) {
+        showToast('删除失败：' + err.message);
+      }
+    }
+
+    async function quickAddMiniprogram(bikeId, bikeName) {
+      const bike = state.bikes.find(b => b.id === bikeId);
+      let mp = bike && bike.listings.find(l => l.platform === 'miniprogram');
+      if (!mp) {
+        mp = await api('/api/listings', {
+          method: 'POST',
+          body: JSON.stringify({
+            bike_id: bikeId,
+            platform: 'miniprogram',
+            title: `迪卡侬微信小程序 · ${bikeName}`,
+            url: '',
+            sku_hint: '微信小程序券后价记录',
+          }),
+        });
+        await loadDashboard();
+      }
+      openManualPriceModal(mp.id, `${bikeName} · 微信小程序`);
+    }
+
+    function openManualPriceModal(listingId, label) {
+      document.getElementById('manualListingId').value = listingId;
+      document.getElementById('manualListingLabel').textContent = '目标条目：' + label;
+      document.getElementById('manualPrice').value = '';
+      document.getElementById('manualOrigPrice').value = '';
+      document.getElementById('manualStock').value = '有货';
+      document.getElementById('manualNote').value = '';
+      openModal('manualModal');
+    }
+
+    async function submitManualPrice() {
+      const listingId = document.getElementById('manualListingId').value;
+      const price = parseFloat(document.getElementById('manualPrice').value);
+      if (!price || price <= 0) return showToast('请输入有效的价格数字');
+      const origRaw = document.getElementById('manualOrigPrice').value.trim();
+      try {
+        const res = await api(`/api/listings/${listingId}/manual-price`, {
+          method: 'POST',
+          body: JSON.stringify({
+            price,
+            original_price: origRaw ? parseFloat(origRaw) : null,
+            stock_status: document.getElementById('manualStock').value.trim() || '有货',
+            note: document.getElementById('manualNote').value.trim(),
+          }),
+        });
+        closeModal('manualModal');
+        showToast(`已记录 ${fmtPrice(price)}${res.notified ? '，并已触发微信提醒！' : ''}`);
+        await loadDashboard();
+        await loadLogs();
+      } catch (err) {
+        showToast('记录失败：' + err.message);
+      }
+    }
+
+    function openLoginModal() {
+      document.getElementById('loginStatusBox').textContent = '提示：点击上方平台按钮后，本机将弹出 Chrome 浏览器窗口。';
+      openModal('loginModal');
+    }
+
+    async function launchLogin(platform) {
+      try {
+        const res = await api('/api/auth/login', {
+          method: 'POST',
+          body: JSON.stringify({ platform }),
+        });
+        document.getElementById('loginStatusBox').textContent = res.message;
+        showToast(res.message, 4500);
+      } catch (err) {
+        showToast('打开失败：' + err.message);
+      }
+    }
+
+    function updateBookmarkletHref() {
+      const origin = state.serverOrigin || 'http://127.0.0.1:8000';
+      const bikesHint = state.bikes.map(b => `${b.id}:${b.name}`).join(' / ');
+      const code = `(async function(){
+        const txt=(document.body&&document.body.innerText||'').slice(0,3000);
+        const m=txt.match(/[¥￥]\\s*(\\d{3,5}(?:\\.\\d{1,2})?)/);
+        const defP=m?m[1]:'';
+        const pStr=prompt('【迪卡侬比价看板】确认或修改当前商品价格（元，可填券后到手价）：',defP);
+        if(!pStr)return;
+        const price=parseFloat(pStr);
+        if(!price||price<=0){alert('价格无效');return;}
+        const note=prompt('优惠备注（可选，例如 京东满减 / 淘宝百亿补贴）：','浏览器书签一键采集')||'';
+        const bStr=prompt('关联车型ID（留空自动匹配）\\n可选：${bikesHint}','');
+        const payload={url:location.href,title:document.title,price,note,bike_id:bStr?parseInt(bStr,10):null};
+        try{
+          const r=await fetch('${origin}/api/bookmarklet/ingest',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+          const j=await r.json();
+          alert(j.ok?('✅ 已同步到【'+j.bike_name+'】：¥'+j.price+(j.notified?'（已触发微信提醒）':'')):'同步失败：'+(j.detail||JSON.stringify(j)));
+        }catch(e){alert('无法连接本地看板(${origin})，请确认服务已启动：'+e);}
+      })();`;
+      document.getElementById('bookmarkletLink').setAttribute('href', 'javascript:' + encodeURIComponent(code));
+    }
+
+    function openBookmarkletModal() {
+      updateBookmarkletHref();
+      openModal('bookmarkletModal');
+    }
+
+    async function openSettingsModal() {
+      try {
+        const data = await api('/api/settings');
+        const s = data.settings;
+        document.getElementById('setPushplus').value = s.pushplus_token || '';
+        document.getElementById('setServerchan').value = s.serverchan_key || '';
+        document.getElementById('setWecom').value = s.wecom_webhook || '';
+        document.getElementById('setBark').value = s.bark_url || '';
+        document.getElementById('setNotifyMode').value = s.notify_mode || 'drop_or_target';
+        document.getElementById('setMinChange').value = s.min_change_yuan || '1';
+        document.getElementById('setInterval').value = s.check_interval_minutes || '120';
+        document.getElementById('setSchedEnabled').checked = s.scheduler_enabled === 'true';
+        document.getElementById('setSmzdmEnabled').checked = s.smzdm_enabled !== 'false';
+        document.getElementById('setMacosNotify').checked = s.macos_notify_enabled === 'true';
+        document.getElementById('setAuthNotify').checked = s.notify_on_auth_needed === 'true';
+        document.getElementById('setHeadless').checked = s.headless_browser === 'true';
+        openModal('settingsModal');
+      } catch (err) {
+        showToast('读取设置失败：' + err.message);
+      }
+    }
+
+    async function saveSettings(silent = false) {
+      const body = {
+        pushplus_token: document.getElementById('setPushplus').value.trim(),
+        serverchan_key: document.getElementById('setServerchan').value.trim(),
+        wecom_webhook: document.getElementById('setWecom').value.trim(),
+        bark_url: document.getElementById('setBark').value.trim(),
+        notify_mode: document.getElementById('setNotifyMode').value,
+        min_change_yuan: parseFloat(document.getElementById('setMinChange').value || '1'),
+        check_interval_minutes: parseInt(document.getElementById('setInterval').value || '120', 10),
+        scheduler_enabled: document.getElementById('setSchedEnabled').checked,
+        smzdm_enabled: document.getElementById('setSmzdmEnabled').checked,
+        macos_notify_enabled: document.getElementById('setMacosNotify').checked,
+        notify_on_auth_needed: document.getElementById('setAuthNotify').checked,
+        headless_browser: document.getElementById('setHeadless').checked,
+      };
+      try {
+        await api('/api/settings', { method: 'PUT', body: JSON.stringify(body) });
+        if (!silent) {
+          closeModal('settingsModal');
+          showToast('设置已保存并生效');
+          await loadDashboard();
+        }
+        return true;
+      } catch (err) {
+        showToast('保存设置失败：' + err.message);
+        return false;
+      }
+    }
+
+    async function testNotify() {
+      const saved = await saveSettings(true);
+      if (!saved) return;
+      try {
+        const res = await api('/api/notifications/test', { method: 'POST' });
+        showToast(res.message, 4500);
+      } catch (err) {
+        showToast('测试发送失败：' + err.message);
+      }
+    }
+
+    // Close modal on backdrop click
+    document.querySelectorAll('.modal-backdrop').forEach(el => {
+      el.addEventListener('click', e => {
+        if (e.target === el) el.classList.remove('open');
+      });
+    });
+
+    // Init
+    loadDashboard();
+    loadLogs();
+  </script>
+</body>
+</html>

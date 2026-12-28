@@ -1,0 +1,64 @@
+name: 迪卡侬自行车云端比价监控
+
+on:
+  schedule:
+    # 每 2 小时自动巡检一次（UTC 时间，对应北京时间偶/奇整点，电脑关机也照常运行）
+    - cron: "15 */2 * * *"
+  workflow_dispatch:
+    inputs:
+      send_summary:
+        description: "是否推送一次当前全部车型报价汇总到手机"
+        required: false
+        default: "true"
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  price-check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install Python dependencies
+        run: |
+          pip install --upgrade pip
+          pip install httpx playwright pydantic
+
+      - name: Install Playwright Chromium
+        run: playwright install chromium --with-deps
+
+      - name: Run Decathlon & SMZDM price check
+        env:
+          TZ: Asia/Shanghai
+          PUSHPLUS_TOKEN: ${{ secrets.PUSHPLUS_TOKEN }}
+          SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
+          WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
+          BARK_URL: ${{ secrets.BARK_URL }}
+        run: |
+          if [ "${{ github.event.inputs.send_summary }}" = "true" ]; then
+            python cloud_monitor.py --force-summary
+          else
+            python cloud_monitor.py
+          fi
+
+      - name: Save updated price state
+        run: |
+          git config user.name "bike-price-bot"
+          git config user.email "bike-price-bot@users.noreply.github.com"
+          if ! git diff --quiet cloud_state.json; then
+            git add cloud_state.json
+            git commit -m "chore: update bike price state [skip ci]"
+            git push
+          else
+            echo "No state changes to commit."
+          fi
