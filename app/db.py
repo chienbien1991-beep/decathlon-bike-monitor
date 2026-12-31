@@ -431,6 +431,8 @@ class Database:
             if not row:
                 raise ValueError(f"Listing {listing_id} not found")
             prev_current = row["current_price"]
+            prev_stock = (row["stock_status"] or "").strip()
+            new_stock = (stock_status or "").strip() or prev_stock
             previous_price = prev_current if (prev_current is not None and prev_current != price) else row["previous_price"]
             lowest = min(row["lowest_price"], price) if row["lowest_price"] is not None else price
             highest = max(row["highest_price"], price) if row["highest_price"] is not None else price
@@ -496,6 +498,9 @@ class Database:
                 "new_price": price,
                 "changed": prev_current is not None and abs(price - prev_current) >= 0.01,
                 "diff": round(price - prev_current, 2) if prev_current is not None else 0.0,
+                "old_stock": prev_stock,
+                "new_stock": new_stock,
+                "stock_changed": bool(prev_stock and new_stock and prev_stock != new_stock),
             }
 
     def record_check_failure(

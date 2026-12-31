@@ -53,6 +53,19 @@ def should_notify_price_change(
     return False, ""
 
 
+def should_notify_stock_change(
+    old_stock: Optional[str], new_stock: Optional[str]
+) -> tuple[bool, str]:
+    """判断商品库存状态是否发生有意义的变化（如 仅剩1件 -> 无货 / 仅剩3件 / 有货）。"""
+    old_clean = (old_stock or "").strip()
+    new_clean = (new_stock or "").strip()
+    if not old_clean or not new_clean:
+        return False, ""
+    if old_clean == new_clean:
+        return False, ""
+    return True, f"库存变动（{old_clean} → {new_clean}）"
+
+
 def _send_macos_notification(title: str, body: str) -> dict[str, Any]:
     if platform.system() != "Darwin":
         return {"channel": "macos", "ok": False, "detail": "非 macOS 环境"}
@@ -196,6 +209,41 @@ def build_price_alert_message(
     if url:
         lines.append(f"- **商品链接**：[点击前往查看]({url})")
     return title, "\n".join(lines)
+
+
+def build_stock_alert_message(
+    *,
+    bike_name: str,
+    platform_key: str,
+    listing_title: str,
+    old_stock: str,
+    new_stock: str,
+    current_price: Optional[float],
+    old_price: Optional[float],
+    url: str,
+    extra_reason: str = "",
+) -> tuple[str, str]:
+    platform_label = PLATFORMS.get(platform_key, platform_key)
+    headline = f"📦 {bike_name} 库存变动：{old_stock} → {new_stock}"
+    if extra_reason:
+        headline += f"（{extra_reason}）"
+    lines = [
+        f"- **车型**：{bike_name}",
+        f"- **渠道**：{platform_label}",
+        f"- **库存变化**：`{old_stock}` → **`{new_stock}`**",
+    ]
+    if current_price is not None:
+        price_line = f"- **当前价格**：**¥{current_price:.2f}**"
+        if old_price is not None and abs(current_price - old_price) >= 0.01:
+            diff = current_price - old_price
+            sign = "+" if diff > 0 else ""
+            price_line += f"（上次 ¥{old_price:.2f}，变动 `{sign}{diff:.2f}` 元）"
+        lines.append(price_line)
+    if listing_title:
+        lines.append(f"- **商品名称**：{listing_title}")
+    if url:
+        lines.append(f"- **商品链接**：[点击前往查看]({url})")
+    return headline, "\n".join(lines)
 
 
 def build_smzdm_alert_message(

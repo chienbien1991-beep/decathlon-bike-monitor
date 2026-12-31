@@ -9,8 +9,10 @@ from app.db import Database
 from app.notifier import (
     build_price_alert_message,
     build_smzdm_alert_message,
+    build_stock_alert_message,
     send_notifications,
     should_notify_price_change,
+    should_notify_stock_change,
 )
 from app.scrapers.base import ScrapeResult
 from app.scrapers.browser_manager import open_persistent_context
@@ -62,44 +64,88 @@ def _process_scrape_result(
     notify_results: list[dict[str, Any]] = []
     prev_status = listing.get("last_status", "")
 
-    if result.status == "ok" and result.price is not None:
-        obs = db.record_price_observation(
-            listing["id"],
-            result.price,
-            original_price=result.original_price,
-            title=result.title,
-            image_url=result.image_url,
-            stock_status=result.stock_status,
-            size_stocks=result.size_stocks,
-            promo_note=result.promo_note,
-            source="auto",
-            status="ok",
-            message=result.message,
-        )
-        updated_listing = obs["listing"]
+    if result.status == "ok" and (result.price is not None or result.stock_status):
+        obs_price = result.price if result.price is not None else (listing.get("current_price") or 0.0)
+        if obs_price > 0:
+            obs = db.record_price_observation(
+                listing["id"],
+                obs_price,
+                original_price=result.original_price,
+                title=result.title,
+                image_url=result.image_url,
+                stock_status=result.stock_status,
+                size_stocks=result.size_stocks,
+                promo_note=result.promo_note,
+                source="auto",
+                status="ok",
+                message=result.message,
+            )
+            updated_listing = obs["listing"]
+        else:
+            updated_listing = db.record_check_failure(listing["id"], "ok", result.message) or listing
+            obs = {
+                "listing": updated_listing,
+                "old_price": listing.get("current_price"),
+                "new_price": None,
+                "changed": False,
+                "old_stock": listing.get("stock_status") or "",
+                "new_stock": result.stock_status or "",
+                "stock_changed": bool(
+                    listing.get("stock_status")
+                    and result.stock_status
+                    and listing.get("stock_status") != result.stock_status
+                ),
+            }
+
         min_change = float(settings.get("min_change_yuan") or "1")
+        # 京东监控或包含 EDR AF Claris 时，任何涨跌调价和库存变化都立即提醒
         notify_mode = settings.get("notify_mode") or "drop_or_target"
-        should_send, reason = should_notify_price_change(
-            notify_mode=notify_mode,
-            min_change_yuan=min_change,
-            old_price=obs["old_price"],
-            new_price=obs["new_price"],
-            target_price=bike.get("target_price"),
-        )
-        if should_send:
-            title, body = build_price_alert_message(
-                bike_name=bike["name"],
-                platform_key=listing["platform"],
-                listing_title=updated_listing.get("title") or "",
+        if listing["platform"] == "jd":
+            notify_mode = "any_change"
+
+        price_should_send, price_reason = (
+            should_notify_price_change(
+                notify_mode=notify_mode,
+                min_change_yuan=min_change,
                 old_price=obs["old_price"],
                 new_price=obs["new_price"],
                 target_price=bike.get("target_price"),
-                lowest_price=updated_listing.get("lowest_price"),
-                stock_status=updated_listing.get("stock_status") or "",
-                promo_note=updated_listing.get("promo_note") or "",
-                url=updated_listing.get("url") or "",
-                reason=reason,
             )
+            if obs["new_price"] is not None
+            else (False, "")
+        )
+        stock_should_send, stock_reason = should_notify_stock_change(
+            obs.get("old_stock"), obs.get("new_stock")
+        )
+
+        reasons = [r for r in (price_reason, stock_reason) if r]
+        should_send = price_should_send or stock_should_send
+        if should_send:
+            if stock_should_send and not price_should_send:
+                title, body = build_stock_alert_message(
+                    bike_name=bike["name"],
+                    platform_key=listing["platform"],
+                    listing_title=updated_listing.get("title") or "",
+                    old_stock=obs.get("old_stock") or "",
+                    new_stock=obs.get("new_stock") or "",
+                    current_price=obs["new_price"],
+                    old_price=obs["old_price"],
+                    url=updated_listing.get("url") or "",
+                )
+            else:
+                title, body = build_price_alert_message(
+                    bike_name=bike["name"],
+                    platform_key=listing["platform"],
+                    listing_title=updated_listing.get("title") or "",
+                    old_price=obs["old_price"],
+                    new_price=obs["new_price"],
+                    target_price=bike.get("target_price"),
+                    lowest_price=updated_listing.get("lowest_price"),
+                    stock_status=updated_listing.get("stock_status") or "",
+                    promo_note=updated_listing.get("promo_note") or "",
+                    url=updated_listing.get("url") or "",
+                    reason=" + ".join(reasons),
+                )
             notify_results = send_notifications(settings, title, body)
             notified = any(r.get("ok") for r in notify_results)
 
@@ -109,7 +155,7 @@ def _process_scrape_result(
             platform=listing["platform"],
             status="ok",
             price=result.price,
-            message=result.message + (f"（{reason}，已触发推送）" if should_send else ""),
+            message=result.message + (f"（{' + '.join(reasons)}，已触发推送）" if should_send else ""),
             notified=notified,
         )
         return {
@@ -120,6 +166,8 @@ def _process_scrape_result(
             "price": result.price,
             "old_price": obs["old_price"],
             "changed": obs["changed"],
+            "stock_status": obs.get("new_stock"),
+            "stock_changed": obs.get("stock_changed", False),
             "notified": notified,
             "notify_results": notify_results,
             "message": result.message,

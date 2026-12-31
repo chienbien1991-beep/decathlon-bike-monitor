@@ -210,3 +210,34 @@ def test_smzdm_timeout_does_not_crash():
 
     deals = scrape_smzdm_deals_for_bikes([{"id": 1, "name": "RC120"}], _FakeCtx())
     assert deals == []
+
+
+def test_stock_change_and_jd_cookie_parser():
+    from app.notifier import build_stock_alert_message, should_notify_stock_change
+    from cloud_monitor import parse_jd_cookie_string
+
+    ok, reason = should_notify_stock_change("仅剩1件", "无货")
+    assert ok and "仅剩1件" in reason and "无货" in reason
+
+    ok2, _ = should_notify_stock_change("仅剩1件", "仅剩1件")
+    assert not ok2
+
+    ok3, _ = should_notify_stock_change("", "仅剩1件")
+    assert not ok3
+
+    title, body = build_stock_alert_message(
+        bike_name="EDR AF Claris",
+        platform_key="jd",
+        listing_title="迪卡侬禧玛诺Claris公路车-4871214",
+        old_stock="仅剩1件",
+        new_stock="无货",
+        current_price=3499.9,
+        old_price=3499.9,
+        url="https://item.jd.com/100206489143.html",
+    )
+    assert "EDR AF Claris" in title and "无货" in title
+    assert "3499.90" in body
+
+    cookies = parse_jd_cookie_string("pt_key=abc123; pt_pin=jd_user; invalid_chunk")
+    assert len(cookies) == 2
+    assert cookies[0]["name"] == "pt_key" and cookies[0]["domain"] == ".jd.com"

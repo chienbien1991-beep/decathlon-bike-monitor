@@ -4,8 +4,9 @@ GitHub Actions 云端免费定时监控入口（电脑关机也能推送到手�
 
 功能：
 1. 定时抓取迪卡侬中国官网（与微信小程序同源标价）关注车型的实时价格与尺码库存；
-2. 定时抓取什么值得买（SMZDM）关于目标车型的全网好价（覆盖京东 / 天猫 / 淘宝 / 拼多多等）；
-3. 对比 cloud_state.json 中的历史价格与已推 ID，发生降价、达到目标价或出现新好价时，
+2. 若配置了 JD_COOKIE，定时抓取京东自营关注车型（如 EDR AF Claris）的实时价格与剩余库存；
+3. 定时抓取什么值得买（SMZDM）关于目标车型的全网好价（覆盖京东 / 天猫 / 淘宝 / 拼多多等）；
+4. 对比 cloud_state.json 中的历史价格、库存与已推 ID，发生调价、达到目标价、库存变动或出现新好价时，
    立即通过 PushPlus / Server酱 / 企业微信 / Bark 推送到手机。
 """
 from __future__ import annotations
@@ -21,10 +22,13 @@ from typing import Any
 from app.notifier import (
     build_price_alert_message,
     build_smzdm_alert_message,
+    build_stock_alert_message,
     send_notifications,
     should_notify_price_change,
+    should_notify_stock_change,
 )
 from app.scrapers.decathlon import scrape_decathlon
+from app.scrapers.jd import scrape_jd
 from app.scrapers.smzdm import scrape_smzdm_deals_for_bikes
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -55,7 +59,30 @@ def _get_notify_settings() -> dict[str, str]:
     }
 
 
-def _launch_cloud_browser():
+def parse_jd_cookie_string(cookie_str: str) -> list[dict[str, Any]]:
+    """将浏览器复制的京东 Cookie 字符串解析为 Playwright Cookie 对象列表。"""
+    cookies: list[dict[str, Any]] = []
+    for part in (cookie_str or "").split(";"):
+        chunk = part.strip()
+        if not chunk or "=" not in chunk:
+            continue
+        name, value = chunk.split("=", 1)
+        name = name.strip()
+        value = value.strip()
+        if not name:
+            continue
+        cookies.append(
+            {
+                "name": name,
+                "value": value,
+                "domain": ".jd.com",
+                "path": "/",
+            }
+        )
+    return cookies
+
+
+def _launch_cloud_browser(jd_cookie: str = ""):
     from playwright.sync_api import sync_playwright
 
     pw = sync_playwright().start()
@@ -78,6 +105,10 @@ def _launch_cloud_browser():
             "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
         ),
     )
+    if jd_cookie:
+        parsed_cookies = parse_jd_cookie_string(jd_cookie)
+        if parsed_cookies:
+            context.add_cookies(parsed_cookies)
     return pw, browser, context
 
 
@@ -85,11 +116,18 @@ def run_cloud_monitor(dry_run: bool = False, force_summary: bool = False) -> dic
     config = _load_json(CONFIG_PATH, {"bikes": []})
     state = _load_json(
         STATE_PATH,
-        {"initialized": False, "last_run_at": None, "decathlon_prices": {}, "seen_smzdm_ids": []},
+        {
+            "initialized": False,
+            "last_run_at": None,
+            "decathlon_prices": {},
+            "jd_prices": {},
+            "seen_smzdm_ids": [],
+        },
     )
     notify_settings = _get_notify_settings()
+    jd_cookie = os.environ.get("JD_COOKIE", "").strip()
     bikes = config.get("bikes") or []
-    notify_mode = config.get("notify_mode", "drop_or_target")
+    global_notify_mode = config.get("notify_mode", "drop_or_target")
     min_change = float(config.get("min_change_yuan", 1))
     smzdm_enabled = bool(config.get("smzdm_enabled", True))
     smzdm_max_age_days = int(config.get("smzdm_max_age_days", 14))
@@ -97,29 +135,30 @@ def run_cloud_monitor(dry_run: bool = False, force_summary: bool = False) -> dic
 
     first_run = not bool(state.get("initialized", False))
     decathlon_state: dict[str, Any] = state.setdefault("decathlon_prices", {})
+    jd_state: dict[str, Any] = state.setdefault("jd_prices", {})
     seen_smzdm_ids: list[str] = list(state.get("seen_smzdm_ids") or [])
     seen_set = set(seen_smzdm_ids)
 
     alerts_to_send: list[tuple[str, str]] = []
     summary_lines: list[str] = []
 
-    pw, browser, context = _launch_cloud_browser()
+    pw, browser, context = _launch_cloud_browser(jd_cookie=jd_cookie)
     try:
-        # 1. 抓取迪卡侬官网价格
+        # 1. 抓取迪卡侬官网价格与库存
         for bike in bikes:
             name = bike["name"]
             target_price = bike.get("target_price")
+            watch_stock = bool(bike.get("watch_stock", False))
+            bike_notify_mode = "any_change" if bike.get("watch_any_price_change") else global_notify_mode
             url = (bike.get("decathlon_url") or "").strip()
             if not url:
-                summary_lines.append(
-                    f"- **{name}**：迪卡侬官网未上架（已开启 SMZDM 全网好价监控，目标价 ≤ ¥{target_price}）"
-                )
                 continue
 
             res = scrape_decathlon(url, context)
             if res.status == "ok" and res.price is not None:
                 prev_rec = decathlon_state.get(name) or {}
                 old_price = prev_rec.get("price")
+                old_stock = prev_rec.get("stock_status")
                 prev_low = prev_rec.get("lowest_price")
                 new_low = min(prev_low, res.price) if prev_low is not None else res.price
 
@@ -135,35 +174,171 @@ def run_cloud_monitor(dry_run: bool = False, force_summary: bool = False) -> dic
                     f"- **{name}**（迪卡侬官方）：**¥{res.price:.0f}**（{res.stock_status or '有货'}{target_str}）"
                 )
 
-                # 非首次运行时，触发变价或达目标价告警
                 if not first_run:
-                    should_send, reason = should_notify_price_change(
-                        notify_mode=notify_mode,
+                    p_send, p_reason = should_notify_price_change(
+                        notify_mode=bike_notify_mode,
                         min_change_yuan=min_change,
                         old_price=old_price,
                         new_price=res.price,
                         target_price=target_price,
                     )
-                    if should_send:
-                        alerts_to_send.append(
-                            build_price_alert_message(
-                                bike_name=name,
-                                platform_key="decathlon",
-                                listing_title=res.title or name,
-                                old_price=old_price,
-                                new_price=res.price,
-                                target_price=target_price,
-                                lowest_price=new_low,
-                                stock_status=res.stock_status,
-                                promo_note=res.promo_note,
-                                url=url,
-                                reason=reason,
+                    s_send, s_reason = (
+                        should_notify_stock_change(old_stock, res.stock_status)
+                        if watch_stock
+                        else (False, "")
+                    )
+                    if p_send or s_send:
+                        if s_send and not p_send:
+                            alerts_to_send.append(
+                                build_stock_alert_message(
+                                    bike_name=name,
+                                    platform_key="decathlon",
+                                    listing_title=res.title or name,
+                                    old_stock=old_stock or "",
+                                    new_stock=res.stock_status or "",
+                                    current_price=res.price,
+                                    old_price=old_price,
+                                    url=url,
+                                )
                             )
-                        )
+                        else:
+                            reason = " + ".join(r for r in (p_reason, s_reason) if r)
+                            alerts_to_send.append(
+                                build_price_alert_message(
+                                    bike_name=name,
+                                    platform_key="decathlon",
+                                    listing_title=res.title or name,
+                                    old_price=old_price,
+                                    new_price=res.price,
+                                    target_price=target_price,
+                                    lowest_price=new_low,
+                                    stock_status=res.stock_status,
+                                    promo_note=res.promo_note,
+                                    url=url,
+                                    reason=reason,
+                                )
+                            )
             else:
                 summary_lines.append(f"- **{name}**（迪卡侬官方）：抓取失败（{res.message}）")
 
-        # 2. 抓取什么值得买（SMZDM）全网好价（覆盖京东/淘宝/天猫/拼多多等）
+        # 2. 抓取京东自营价格与库存（如配置了 jd_url）
+        for bike in bikes:
+            name = bike["name"]
+            jd_url = (bike.get("jd_url") or bike.get("jd_reference_url") or "").strip()
+            if not jd_url:
+                continue
+            target_price = bike.get("target_price")
+            watch_stock = bool(bike.get("watch_stock", True))
+            bike_notify_mode = "any_change" if bike.get("watch_any_price_change", True) else global_notify_mode
+            prev_rec = jd_state.get(name) or {}
+
+            if not jd_cookie:
+                last_p = prev_rec.get("price")
+                last_s = prev_rec.get("stock_status") or "未抓取"
+                price_hint = f"上次记录 ¥{last_p:g} / {last_s}" if last_p else "未配置 JD_COOKIE"
+                print(
+                    f"[INFO] {name} 京东直抓已跳过（未在 GitHub Secrets 配置 JD_COOKIE），当前靠 SMZDM 监控。"
+                )
+                summary_lines.append(
+                    f"- **{name}**（京东自营）：{price_hint}（云端直抓需配置 Secrets `JD_COOKIE`，或使用本机看板）"
+                )
+                continue
+
+            res = scrape_jd(jd_url, context)
+            if res.status == "ok" and (res.price is not None or res.stock_status):
+                old_price = prev_rec.get("price")
+                old_stock = prev_rec.get("stock_status")
+                new_price = res.price if res.price is not None else old_price
+                new_stock = res.stock_status or old_stock or ""
+                prev_low = prev_rec.get("lowest_price")
+                new_low = (
+                    min(prev_low, new_price)
+                    if (prev_low is not None and new_price is not None)
+                    else new_price
+                )
+
+                jd_state[name] = {
+                    "price": new_price,
+                    "lowest_price": new_low,
+                    "stock_status": new_stock,
+                    "last_status": "ok",
+                    "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                }
+
+                p_text = f"**¥{new_price:g}**" if new_price is not None else "价格未知"
+                summary_lines.append(f"- **{name}**（京东自营）：{p_text}（{new_stock}）")
+
+                p_send, p_reason = (
+                    should_notify_price_change(
+                        notify_mode=bike_notify_mode,
+                        min_change_yuan=0.01 if bike_notify_mode == "any_change" else min_change,
+                        old_price=old_price,
+                        new_price=new_price,
+                        target_price=target_price,
+                    )
+                    if new_price is not None
+                    else (False, "")
+                )
+                s_send, s_reason = (
+                    should_notify_stock_change(old_stock, new_stock)
+                    if watch_stock
+                    else (False, "")
+                )
+
+                if p_send or s_send:
+                    if s_send and not p_send:
+                        alerts_to_send.append(
+                            build_stock_alert_message(
+                                bike_name=name,
+                                platform_key="jd",
+                                listing_title=res.title or name,
+                                old_stock=old_stock or "",
+                                new_stock=new_stock,
+                                current_price=new_price,
+                                old_price=old_price,
+                                url=jd_url,
+                            )
+                        )
+                    else:
+                        reason = " + ".join(r for r in (p_reason, s_reason) if r)
+                        alerts_to_send.append(
+                            build_price_alert_message(
+                                bike_name=name,
+                                platform_key="jd",
+                                listing_title=res.title or name,
+                                old_price=old_price,
+                                new_price=new_price,
+                                target_price=target_price,
+                                lowest_price=new_low,
+                                stock_status=new_stock,
+                                promo_note="",
+                                url=jd_url,
+                                reason=reason,
+                            )
+                        )
+            elif res.status in ("login_required", "captcha_required"):
+                prev_status = prev_rec.get("last_status")
+                jd_state[name] = {
+                    **prev_rec,
+                    "last_status": res.status,
+                    "updated_at": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                }
+                summary_lines.append(f"- **{name}**（京东自营）：需更新登录态（{res.status}）")
+                # 仅在首次失效时提醒一次，避免每 2 小时刷屏
+                if prev_status != res.status:
+                    alerts_to_send.append(
+                        (
+                            f"⚠️ {name} 京东云端监控登录态已失效",
+                            f"- **车型**：{name}\n- **状态**：{res.status}\n- **说明**：{res.message}\n"
+                            f"- **处理方式**：重新复制浏览器京东 Cookie 更新 GitHub Secret `JD_COOKIE`，或在本机看板监测。\n"
+                            f"- **商品链接**：[点击查看京东商品页]({jd_url})",
+                        )
+                    )
+            else:
+                print(f"[WARN] {name} 京东抓取失败: {res.message}")
+                summary_lines.append(f"- **{name}**（京东自营）：本次抓取异常（{res.message}）")
+
+        # 3. 抓取什么值得买（SMZDM）全网好价（覆盖京东/淘宝/天猫/拼多多等）
         smzdm_deals: list[dict[str, Any]] = []
         new_smzdm_deals: list[dict[str, Any]] = []
         if smzdm_enabled and bikes:
@@ -188,7 +363,6 @@ def run_cloud_monitor(dry_run: bool = False, force_summary: bool = False) -> dic
                 seen_smzdm_ids.append(aid)
                 new_smzdm_deals.append(deal)
 
-                # 首次初始化不轰炸旧爆料，只从第二次开始推最新出现的爆料
                 if first_run:
                     continue
                 if deal.get("publish_ts", 0) and deal["publish_ts"] < cutoff_ts:
@@ -212,15 +386,12 @@ def run_cloud_monitor(dry_run: bool = False, force_summary: bool = False) -> dic
             if smzdm_deals:
                 summary_lines.append("")
                 summary_lines.append("**🔥 近期 SMZDM 全网好价参考（京东/淘宝/天猫等）**：")
-                # 每款关注车型各展示 1 条最新好价，确保 4 款车都一目了然
                 picked: list[dict[str, Any]] = []
-                seen_bikes: set[str] = set()
                 for b in bikes:
                     bn = b["name"]
                     match = next((x for x in smzdm_deals if x["bike_name"] == bn), None)
                     if match:
                         picked.append(match)
-                        seen_bikes.add(bn)
                 for d in picked:
                     summary_lines.append(
                         f"- [{d['bike_name']}] {d['mall']} **¥{d['price']:.0f}**（{d['published_at']}）· [{d['title'][:30]}]({d['url']})"
@@ -233,7 +404,6 @@ def run_cloud_monitor(dry_run: bool = False, force_summary: bool = False) -> dic
         except Exception:
             pass
 
-    # 首次运行或用户手动要求汇总时，发送一条汇总通知确认云端上线正常
     if (first_run and config.get("first_run_summary", True)) or force_summary:
         title = (
             "🚲 迪卡侬云端比价监控已上线（当前报价汇总）"
@@ -257,7 +427,6 @@ def run_cloud_monitor(dry_run: bool = False, force_summary: bool = False) -> dic
 
         state["initialized"] = True
         state["last_run_at"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-        # 最多保留最近 500 条已推 SMZDM ID
         state["seen_smzdm_ids"] = seen_smzdm_ids[-500:]
         _save_json(STATE_PATH, state)
 

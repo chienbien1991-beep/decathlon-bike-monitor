@@ -44,6 +44,7 @@ jobs:
           SERVERCHAN_KEY: ${{ secrets.SERVERCHAN_KEY }}
           WECOM_WEBHOOK: ${{ secrets.WECOM_WEBHOOK }}
           BARK_URL: ${{ secrets.BARK_URL }}
+          JD_COOKIE: ${{ secrets.JD_COOKIE }}
         run: |
           if [ "${{ github.event.inputs.send_summary }}" = "true" ]; then
             python cloud_monitor.py --force-summary

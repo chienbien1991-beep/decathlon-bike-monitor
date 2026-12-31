@@ -49,28 +49,33 @@ def scrape_jd(url: str, context: Any) -> ScrapeResult:
                     '.summary-price .p-price span.price',
                     '.J-p-price',
                     '[class*="p-price"] [class*="price"]',
+                    '[class*="price-wrap"] [class*="price"]',
                     '.price-box .price',
                     '#jd-price',
                 ]);
                 const origText = pickText(['#page_maprice', '.p-price-plus del', 'del.price', '.summary-price del']);
                 const imgEl = document.querySelector('#spec-img, .main-img img, img[src*="360buyimg"]');
                 const imgUrl = imgEl ? (imgEl.currentSrc || imgEl.src || '') : '';
-                const stockEl = document.querySelector('#store-prompt, .store-prompt');
-                const stock = stockEl ? stockEl.innerText.trim() : '';
+                const stockEl = document.querySelector('#store-prompt, .store-prompt, [class*="stock"]');
+                const stockPrompt = stockEl ? stockEl.innerText.trim() : '';
+                const body = document.body ? document.body.innerText.slice(0, 3500) : '';
+                const plusDisabled = !!document.querySelector('a.btn-add.disabled, button[class*="add"][disabled], [class*="num"] .disabled');
                 return {
                     title,
                     priceText,
                     origText,
                     imgUrl,
-                    stock,
-                    body: document.body ? document.body.innerText.slice(0, 2500) : '',
+                    stockPrompt,
+                    plusDisabled,
+                    body,
                 };
             }"""
         )
 
+        body = dom.get("body", "")
         price = parse_price_value(dom.get("priceText"))
         if price is None:
-            m = re.search(r"[¥￥]\s*(\d{3,5}(?:\.\d{1,2})?)", dom.get("body", ""))
+            m = re.search(r"[¥￥]\s*(\d{3,5}(?:\.\d{1,2})?)", body)
             if m:
                 price = parse_price_value(m.group(1))
 
@@ -78,22 +83,39 @@ def scrape_jd(url: str, context: Any) -> ScrapeResult:
         if original_price is not None and price is not None and original_price <= price:
             original_price = None
 
-        if price is None:
+        # 精确识别库存状态（优先“仅剩X件”/“无货”/“已下柜”/“采购中”，其次常规有货）
+        stock_status = ""
+        m_left = re.search(r"(仅剩\s*\d+\s*件|还剩\s*\d+\s*件|剩余\s*\d+\s*件)", body)
+        if m_left:
+            stock_status = re.sub(r"\s+", "", m_left.group(1))
+        elif any(k in body[:1800] for k in ("该商品已下柜", "商品已下架", "已下架")):
+            stock_status = "已下架"
+        elif any(k in body[:1800] for k in ("无货", "暂时缺货", "到货通知", "已售罄", "补货中")):
+            stock_status = "无货"
+        elif "采购中" in body[:1800]:
+            stock_status = "采购中"
+        elif (dom.get("stockPrompt") or "").strip():
+            stock_status = dom["stockPrompt"].strip()[:30]
+        elif dom.get("plusDisabled"):
+            stock_status = "库存紧张(限购1件)"
+        else:
+            stock_status = "有货"
+
+        if price is None and stock_status not in ("无货", "已下架"):
             return ScrapeResult(
                 status="error",
                 title=(dom.get("title") or "").strip(),
                 message="打开京东页面成功，但未能解析到价格（可能需要登录或页面结构变化）。",
             )
 
-        stock = (dom.get("stock") or "").strip() or ("无货" if "无货" in dom.get("body", "")[:1200] else "有货")
         return ScrapeResult(
             status="ok",
             price=price,
             original_price=original_price,
-            title=(dom.get("title") or "").replace("【图片 价格 品牌 报价】-京东", "").strip(),
+            title=(dom.get("title") or "").replace("【图片 价格 品牌 报价】-京东", "").replace("【行情 报价 价格 评测】-京东", "").strip(),
             image_url=dom.get("imgUrl") or "",
-            stock_status=stock[:30],
-            message="京东抓取成功",
+            stock_status=stock_status,
+            message=f"京东抓取成功（{stock_status}）",
         )
     except Exception as exc:
         return ScrapeResult(status="error", message=f"京东抓取异常: {exc}")
