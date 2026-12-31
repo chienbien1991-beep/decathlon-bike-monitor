@@ -8,7 +8,7 @@
   "bikes": [
     {
       "name": "RC120",
-      "target_price": 2399,
+      "target_price": 2099,
       "decathlon_url": "https://www.decathlon.com.cn/product-detail?dsm_code=313167&model_code=8651416&category_id=644b569e40d0d90001d5da09&product_name=RC%20120%E9%93%9D%E5%90%88%E9%87%91%E5%BC%AF%E6%8A%8A%E5%85%AC%E8%B7%AF%E8%BD%A6-%E9%93%B6%E7%81%B0%E8%89%B2",
       "jd_url": "",
       "watch_stock": true,
@@ -16,7 +16,7 @@
     },
     {
       "name": "NCR AF",
-      "target_price": 3199,
+      "target_price": 2999,
       "decathlon_url": "https://www.decathlon.com.cn/product-detail?dsm_code=376173&model_code=8977015&category_id=644b569e40d0d90001d5da09&product_name=NCR%20AF%20%E5%85%AC%E8%B7%AF%E8%87%AA%E8%A1%8C%E8%BD%A6%E2%80%94%E6%98%9F%E8%80%80%E7%99%BD",
       "jd_url": "",
       "watch_stock": true,
@@ -24,7 +24,7 @@
     },
     {
       "name": "EDR AF CUES",
-      "target_price": 4599,
+      "target_price": 4299,
       "decathlon_url": "https://www.decathlon.com.cn/product-detail?dsm_code=361330&model_code=8928905&category_id=644b569e40d0d90001d5da09&product_name=EDR%20AF%20CUES%E5%85%AC%E8%B7%AF%E8%BD%A6-%E7%BB%BF%E6%9D%BE%E7%9F%B3%E8%89%B2",
       "jd_url": "",
       "watch_stock": true,

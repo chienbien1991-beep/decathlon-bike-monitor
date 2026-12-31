@@ -39,7 +39,7 @@ DEFAULT_BIKES = [
         "name": "RC120",
         "subtitle": "Triban RC 120 铝合金弯把公路车 · 银灰色",
         "search_keyword": "迪卡侬 RC120 公路车",
-        "target_price": 2499.0,
+        "target_price": 2099.0,
         "sort_order": 1,
         "listings": [
             {
@@ -54,7 +54,7 @@ DEFAULT_BIKES = [
         "name": "NCR AF",
         "subtitle": "Van Rysel NCR AF 公路自行车 · 星耀白",
         "search_keyword": "迪卡侬 NCR AF 公路车",
-        "target_price": 3199.0,
+        "target_price": 2999.0,
         "sort_order": 2,
         "listings": [
             {
@@ -69,7 +69,7 @@ DEFAULT_BIKES = [
         "name": "EDR AF CUES",
         "subtitle": "Van Rysel EDR AF CUES 耐力公路车 · 绿松石色",
         "search_keyword": "迪卡侬 EDR AF CUES 公路车",
-        "target_price": 4999.0,
+        "target_price": 4299.0,
         "sort_order": 3,
         "listings": [
             {
