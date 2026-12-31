@@ -1,9 +1,9 @@
 {
-  "notify_mode": "drop_or_target",
+  "notify_mode": "target_only",
   "min_change_yuan": 1,
   "smzdm_enabled": true,
   "smzdm_max_age_days": 14,
-  "smzdm_notify_mode": "all_new",
+  "smzdm_notify_mode": "target_only",
   "first_run_summary": true,
   "bikes": [
     {

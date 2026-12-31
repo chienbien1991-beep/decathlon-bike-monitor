@@ -22,7 +22,7 @@ PLATFORMS = {
 DEFAULT_SETTINGS: dict[str, str] = {
     "check_interval_minutes": "120",
     "scheduler_enabled": "true",
-    "notify_mode": "drop_or_target",  # drop_or_target | any_change | target_only | drop_only
+    "notify_mode": "target_only",  # drop_or_target | any_change | target_only | drop_only
     "notify_on_auth_needed": "true",
     "min_change_yuan": "1",
     "pushplus_token": "",
