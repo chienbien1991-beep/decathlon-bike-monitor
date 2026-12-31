@@ -14,10 +14,33 @@ def scrape_jd(url: str, context: Any) -> ScrapeResult:
     page = context.new_page()
     try:
         page.goto(url, wait_until="domcontentloaded", timeout=35000)
-        page.wait_for_timeout(2500)
+        # 京东加载后经常会有一次客户端重定向（校验登录态或跳风控页），等待跳转稳定
+        try:
+            page.wait_for_load_state("load", timeout=10000)
+        except Exception:
+            pass
+        page.wait_for_timeout(3000)
+
+        def _safe_eval(script: str) -> Any:
+            last_err: Exception | None = None
+            for _ in range(3):
+                try:
+                    return page.evaluate(script)
+                except Exception as exc:
+                    last_err = exc
+                    if "Execution context was destroyed" in str(exc) or "navigation" in str(exc).lower():
+                        try:
+                            page.wait_for_load_state("domcontentloaded", timeout=10000)
+                        except Exception:
+                            pass
+                        page.wait_for_timeout(2000)
+                        continue
+                    raise
+            raise last_err  # type: ignore[misc]
 
         current_url = page.url.lower()
-        body_text = page.evaluate("() => document.body ? document.body.innerText.slice(0, 3000) : ''")
+        body_text = _safe_eval("() => document.body ? document.body.innerText.slice(0, 3000) : ''")
+        current_url = page.url.lower()
 
         if "passport.jd.com" in current_url or "plogin.m.jd.com" in current_url or "扫码登录" in body_text[:400]:
             return ScrapeResult(
@@ -34,7 +57,7 @@ def scrape_jd(url: str, context: Any) -> ScrapeResult:
                 message="京东触发了人机安全验证，已暂停自动抓取，请在登录助手窗口中手动完成验证或改用书签一键同步。",
             )
 
-        dom = page.evaluate(
+        dom = _safe_eval(
             """() => {
                 const pickText = (selectors) => {
                     for (const sel of selectors) {
