@@ -1,24 +1,24 @@
 {
   "initialized": true,
-  "last_run_at": "2026-12-31 18:53:47",
+  "last_run_at": "2026-12-31 20:59:02",
   "decathlon_prices": {
     "RC120": {
       "price": 2499.0,
       "lowest_price": 2499.0,
       "stock_status": "有货 (XS/S/M/L/XL)",
-      "updated_at": "2026-12-31 18:53:20"
+      "updated_at": "2026-12-31 20:58:31"
     },
     "NCR AF": {
       "price": 3599.0,
       "lowest_price": 3599.0,
       "stock_status": "有货 (XS/S/M/L/XL)",
-      "updated_at": "2026-12-31 18:53:23"
+      "updated_at": "2026-12-31 20:58:35"
     },
     "EDR AF CUES": {
       "price": 4999.0,
       "lowest_price": 4999.0,
       "stock_status": "有货 (XS/S/M/L/XL)",
-      "updated_at": "2026-12-31 18:53:26"
+      "updated_at": "2026-12-31 20:58:38"
     }
   },
   "seen_smzdm_ids": [
@@ -49,11 +49,11 @@
   ],
   "jd_prices": {
     "EDR AF Claris": {
-      "price": 328.0,
+      "price": 3499.9,
       "lowest_price": 328.0,
       "stock_status": "仅剩1件",
       "last_status": "ok",
-      "updated_at": "2026-12-31 18:53:34"
+      "updated_at": "2026-12-31 20:58:48"
     }
   }
 }
