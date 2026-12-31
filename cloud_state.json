@@ -1,24 +1,24 @@
 {
   "initialized": true,
-  "last_run_at": "2026-12-31 10:56:48",
+  "last_run_at": "2026-12-31 13:00:28",
   "decathlon_prices": {
     "RC120": {
       "price": 2499.0,
       "lowest_price": 2499.0,
       "stock_status": "有货 (XS/S/M/L/XL)",
-      "updated_at": "2026-12-31 10:56:20"
+      "updated_at": "2026-12-31 13:00:01"
     },
     "NCR AF": {
       "price": 3599.0,
       "lowest_price": 3599.0,
       "stock_status": "有货 (XS/S/M/L/XL)",
-      "updated_at": "2026-12-31 10:56:24"
+      "updated_at": "2026-12-31 13:00:04"
     },
     "EDR AF CUES": {
       "price": 4999.0,
       "lowest_price": 4999.0,
       "stock_status": "有货 (XS/S/M/L/XL)",
-      "updated_at": "2026-12-31 10:56:27"
+      "updated_at": "2026-12-31 13:00:07"
     }
   },
   "seen_smzdm_ids": [
@@ -53,7 +53,7 @@
       "lowest_price": 3499.9,
       "stock_status": "仅剩1件",
       "last_status": "ok",
-      "updated_at": "2026-12-31 10:56:37"
+      "updated_at": "2026-12-31 13:00:17"
     }
   }
 }
