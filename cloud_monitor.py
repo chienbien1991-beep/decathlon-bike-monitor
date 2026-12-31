@@ -167,11 +167,15 @@ def run_cloud_monitor(dry_run: bool = False, force_summary: bool = False) -> dic
         smzdm_deals: list[dict[str, Any]] = []
         new_smzdm_deals: list[dict[str, Any]] = []
         if smzdm_enabled and bikes:
-            smzdm_deals = scrape_smzdm_deals_for_bikes(
-                [{"id": idx + 1, "name": b["name"]} for idx, b in enumerate(bikes)],
-                context,
-                limit_per_bike=6,
-            )
+            try:
+                smzdm_deals = scrape_smzdm_deals_for_bikes(
+                    [{"id": idx + 1, "name": b["name"]} for idx, b in enumerate(bikes)],
+                    context,
+                    limit_per_bike=6,
+                )
+            except Exception as exc:
+                print(f"[WARN] SMZDM 抓取异常，已跳过本轮 SMZDM 检查: {exc}")
+                smzdm_deals = []
             now_ts = int(time.time())
             cutoff_ts = now_ts - smzdm_max_age_days * 86400
             target_map = {b["name"]: b.get("target_price") for b in bikes}

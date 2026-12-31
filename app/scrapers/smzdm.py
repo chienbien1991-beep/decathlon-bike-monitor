@@ -103,8 +103,27 @@ def scrape_smzdm_deals_for_bikes(
     all_deals: list[dict[str, Any]] = []
 
     try:
-        # 先打开搜索主页以建立正常页面上下文与同源 Cookie
-        page.goto("https://search.smzdm.com/?s=%E8%BF%AA%E5%8D%A1%E4%BE%AC&channel_id=all", wait_until="domcontentloaded", timeout=30000)
+        # 先打开搜索主页以建立正常页面上下文与同源 Cookie（自动重试，避免跨境网络抖动导致整轮任务失败）
+        loaded = False
+        last_err: Exception | None = None
+        for attempt in range(2):
+            try:
+                page.goto(
+                    "https://search.smzdm.com/?s=%E8%BF%AA%E5%8D%A1%E4%BE%AC&channel_id=all",
+                    wait_until="domcontentloaded",
+                    timeout=45000,
+                )
+                loaded = True
+                break
+            except Exception as exc:
+                last_err = exc
+                if attempt == 0:
+                    page.wait_for_timeout(2000)
+
+        if not loaded:
+            print(f"[WARN] SMZDM 页面打开超时，已跳过本轮 SMZDM 抓取（不影响迪卡侬官网监控）: {last_err}")
+            return []
+
         page.wait_for_timeout(2500)
 
         for bike in bikes:

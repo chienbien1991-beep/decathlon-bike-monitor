@@ -189,3 +189,24 @@ def test_smzdm_matching_and_dedup(tmp_path: Path):
         target_price=2499.0,
     )
     assert "目标价" in title and "京东" in body
+
+
+def test_smzdm_timeout_does_not_crash():
+    from app.scrapers.smzdm import scrape_smzdm_deals_for_bikes
+
+    class _FailPage:
+        def goto(self, *args, **kwargs):
+            raise TimeoutError("Page.goto: Timeout 45000ms exceeded")
+
+        def wait_for_timeout(self, ms):
+            pass
+
+        def close(self):
+            pass
+
+    class _FakeCtx:
+        def new_page(self):
+            return _FailPage()
+
+    deals = scrape_smzdm_deals_for_bikes([{"id": 1, "name": "RC120"}], _FakeCtx())
+    assert deals == []
