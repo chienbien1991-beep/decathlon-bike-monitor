@@ -14,10 +14,12 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import time
 from datetime import datetime
 from pathlib import Path
 from typing import Any
+from urllib.parse import quote
 
 from app.notifier import (
     build_price_alert_message,
@@ -60,17 +62,43 @@ def _get_notify_settings() -> dict[str, str]:
 
 
 def parse_jd_cookie_string(cookie_str: str) -> list[dict[str, Any]]:
-    """将浏览器复制的京东 Cookie 字符串解析为 Playwright Cookie 对象列表。"""
+    """将浏览器复制的京东 Cookie 字符串（兼容多行、Cookie: 前缀、中文值、引号）解析为 Playwright Cookie 列表。"""
+    text = (cookie_str or "").strip()
+    if not text:
+        return []
+    # 如果用户误粘贴了整条 cURL 命令，自动提取 -H 'Cookie: ...' 或 -b '...' 里的 Cookie 内容
+    if "curl " in text.lower() or "-H" in text or " -b " in text:
+        m_curl = re.search(r"(?:-H\s*['\"]\s*cookie\s*:\s*|-b\s*['\"])([^'\"]+)['\"]", text, re.IGNORECASE)
+        if m_curl:
+            text = m_curl.group(1).strip()
+    else:
+        text = re.sub(r"^cookie\s*:\s*", "", text, flags=re.IGNORECASE)
+    text = text.strip().strip("'\"")
+
     cookies: list[dict[str, Any]] = []
-    for part in (cookie_str or "").split(";"):
+    seen_names: set[str] = set()
+    # 同时支持分号与换行分隔
+    for part in re.split(r"[;\r\n]+", text):
         chunk = part.strip()
         if not chunk or "=" not in chunk:
             continue
         name, value = chunk.split("=", 1)
         name = name.strip()
-        value = value.strip()
-        if not name:
+        value = value.strip().strip('"')
+        # RFC 6265 cookie-name 仅允许可见 ASCII token 字符
+        if not name or not re.match(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$", name):
             continue
+        if name.lower() in ("path", "domain", "expires", "max-age", "samesite", "secure", "httponly"):
+            continue
+        # 移除控制字符，若含中文等非 ASCII 字符则进行 URL 编码，防止 Chromium CDP 报 Invalid cookie fields
+        value = re.sub(r"[\x00-\x1f\x7f]", "", value)
+        try:
+            value.encode("ascii")
+        except UnicodeEncodeError:
+            value = quote(value, safe="=+/.,:@-_~!*()%")
+        if name in seen_names:
+            continue
+        seen_names.add(name)
         cookies.append(
             {
                 "name": name,
@@ -107,8 +135,15 @@ def _launch_cloud_browser(jd_cookie: str = ""):
     )
     if jd_cookie:
         parsed_cookies = parse_jd_cookie_string(jd_cookie)
-        if parsed_cookies:
-            context.add_cookies(parsed_cookies)
+        added = 0
+        skipped = 0
+        for c in parsed_cookies:
+            try:
+                context.add_cookies([c])
+                added += 1
+            except Exception:
+                skipped += 1
+        print(f"[INFO] JD_COOKIE 已载入 {added} 项（跳过 {skipped} 项无效字段）")
     return pw, browser, context
 
 

@@ -241,3 +241,11 @@ def test_stock_change_and_jd_cookie_parser():
     cookies = parse_jd_cookie_string("pt_key=abc123; pt_pin=jd_user; invalid_chunk")
     assert len(cookies) == 2
     assert cookies[0]["name"] == "pt_key" and cookies[0]["domain"] == ".jd.com"
+
+    # 测试带 Cookie: 前缀、多行、中文值与非法键名的清洗
+    messy = "Cookie: thor=ABC123\npin=测试用户; bad key=1; unick=中文昵称;"
+    cleaned = parse_jd_cookie_string(messy)
+    names = [c["name"] for c in cleaned]
+    assert "thor" in names and "pin" in names and "bad key" not in names
+    pin_val = next(c["value"] for c in cleaned if c["name"] == "pin")
+    assert pin_val.isascii()
