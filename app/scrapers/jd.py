@@ -125,10 +125,12 @@ def scrape_jd(url: str, context: Any) -> ScrapeResult:
             stock_status = "有货"
 
         if price is None and stock_status not in ("无货", "已下架"):
+            short_title = (dom.get("title") or "").strip()[:40]
+            short_url = current_url.split("?")[0][:80]
             return ScrapeResult(
                 status="error",
-                title=(dom.get("title") or "").strip(),
-                message="打开京东页面成功，但未能解析到价格（可能需要登录或页面结构变化）。",
+                title=short_title,
+                message=f"打开京东页面成功，但未能解析到价格（当前页：{short_url} / 标题：{short_title or '空'}）。",
             )
 
         return ScrapeResult(

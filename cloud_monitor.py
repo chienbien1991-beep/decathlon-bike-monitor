@@ -66,11 +66,18 @@ def parse_jd_cookie_string(cookie_str: str) -> list[dict[str, Any]]:
     text = (cookie_str or "").strip()
     if not text:
         return []
-    # 如果用户误粘贴了整条 cURL 命令，自动提取 -H 'Cookie: ...' 或 -b '...' 里的 Cookie 内容
-    if "curl " in text.lower() or "-H" in text or " -b " in text:
-        m_curl = re.search(r"(?:-H\s*['\"]\s*cookie\s*:\s*|-b\s*['\"])([^'\"]+)['\"]", text, re.IGNORECASE)
-        if m_curl:
-            text = m_curl.group(1).strip()
+    # 如果用户直接粘贴了整条 cURL 命令，自动提取 -H 'Cookie: ...' / -b '...' / --cookie '...' 里的 Cookie 内容
+    if "curl " in text.lower() or "-H" in text or " -b " in text or "--cookie" in text:
+        for pat in (
+            r"-H\s+'cookie\s*:\s*([^']+)'",
+            r'-H\s+"cookie\s*:\s*([^"]+)"',
+            r"(?:-b|--cookie)\s+'([^']+)'",
+            r'(?:-b|--cookie)\s+"([^"]+)"',
+        ):
+            m_curl = re.search(pat, text, re.IGNORECASE)
+            if m_curl:
+                text = m_curl.group(1).strip()
+                break
     else:
         text = re.sub(r"^cookie\s*:\s*", "", text, flags=re.IGNORECASE)
     text = text.strip().strip("'\"")
